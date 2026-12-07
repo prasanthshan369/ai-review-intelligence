@@ -1,0 +1,119 @@
+import uuid
+from datetime import date, datetime
+from typing import Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.db.models import Job, JobStatus
+from core.schemas.attributes import AttributeDefinition
+from core.schemas.excel_rows import RowError
+from core.schemas.output import BatchAnalysisResponse
+from core.schemas.review import ReviewInput
+
+
+class JobCreated(BaseModel):
+    """Response payload returned when an Agent 3 batch job is accepted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: uuid.UUID
+    accepted: int = Field(..., ge=0)
+    row_errors: list[RowError] = Field(default_factory=list)
+
+
+class JobStatusResponse(BaseModel):
+    """Status and progress counters for a persisted processing job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: uuid.UUID
+    type: str
+    status: JobStatus
+    total: int = Field(..., ge=0)
+    succeeded: int = Field(..., ge=0)
+    failed: int = Field(..., ge=0)
+    error: str | None = None
+    created_at: datetime
+    finished_at: datetime | None = None
+
+    @classmethod
+    def from_job(cls, job: Job) -> Self:
+        """Build `JobStatusResponse` from an ORM `Job` entity."""
+        return cls(
+            job_id=job.id,
+            type=job.type,
+            status=JobStatus(job.status),
+            total=job.total,
+            succeeded=job.succeeded,
+            failed=job.failed,
+            error=job.error,
+            created_at=job.created_at,
+            finished_at=job.finished_at,
+        )
+
+
+class AttributeCreate(BaseModel):
+    """Request payload to add a custom attribute for a brand and category."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    attribute_id: str = Field(..., min_length=1, max_length=128)
+    name: str = Field(..., min_length=1, max_length=255)
+    category: str = Field(..., min_length=1, max_length=255)
+    parent_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+    def to_definition(self) -> AttributeDefinition:
+        """Convert into a domain `AttributeDefinition`."""
+        return AttributeDefinition(
+            attribute_id=self.attribute_id,
+            name=self.name,
+            category=self.category,
+            parent_id=self.parent_id,
+        )
+
+
+class BrandAttributeItem(AttributeDefinition):
+    """Attribute definition annotated with whether it is custom to the queried brand."""
+
+    is_custom: bool
+
+
+class ReviewContext(BaseModel):
+    """Lightweight original review metadata paired with completed Agent 3 results."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    review_id: str = Field(..., min_length=1)
+    business_name: str = Field(..., min_length=1)
+    star_rating: int = Field(..., ge=1, le=5)
+    review_text: str = Field(..., min_length=1)
+    reviewer_name: str | None = None
+    review_date: date | None = None
+
+    @classmethod
+    def from_review_input(cls, review: ReviewInput) -> Self:
+        """Project a `ReviewInput` into `ReviewContext`."""
+        return cls(
+            review_id=review.review_id,
+            business_name=review.business_name,
+            star_rating=review.star_rating,
+            review_text=review.review_text,
+            reviewer_name=review.reviewer_name,
+            review_date=review.review_date,
+        )
+
+
+class JobResultsResponse(BatchAnalysisResponse):
+    """Completed Agent 3 batch output including per-review context metadata."""
+
+    reviews: list[ReviewContext] = Field(default_factory=list)
+
+
+class HealthResponse(BaseModel):
+    """Service and database readiness payload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ok"] = "ok"
+    database: Literal["ok", "error"]
+

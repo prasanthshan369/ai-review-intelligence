@@ -1,0 +1,241 @@
+import logging
+import uuid
+from collections.abc import Callable, Sequence
+from io import BytesIO
+
+from fastapi import BackgroundTasks
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from api.db.agent3_repository import load_batch_for_export, save_agent3_results
+from api.db.catalog_repository import load_catalog
+from api.db.job_repository import create_job, fail_job, finish_job, mark_job_running
+from api.db.models import Job, JobStatus
+from api.db.review_repository import upsert_reviews
+from api.db.session import get_session_factory, session_scope
+from api.schemas import JobResultsResponse, ReviewContext
+from core.agents.review_intelligence import ReviewIntelligenceGraph, run_agent3_batch
+from core.attributes import AttributeCatalog
+from core.config import Settings
+from core.excel import write_agent3_excel
+from core.schemas import BatchAnalysisResponse, ReviewInput
+
+logger = logging.getLogger(__name__)
+
+SessionFactory = Callable[[], Session]
+
+
+class JobNotFoundError(LookupError):
+    """Raised when a requested job UUID does not exist."""
+
+
+class JobNotCompletedError(RuntimeError):
+    """Raised when results or exports are requested before a job finishes cleanly."""
+
+    def __init__(self, job_status: str) -> None:
+        self.job_status = job_status
+        super().__init__(f"Job is {job_status}, not completed")
+
+
+def start_job(
+    session: Session,
+    reviews: Sequence[ReviewInput],
+    input_filename: str,
+) -> uuid.UUID:
+    """Persist input reviews and create a committed pending Agent 3 job."""
+    upsert_reviews(session, reviews)
+    job = create_job(
+        session,
+        job_type="agent3",
+        input_filename=input_filename,
+        total=len(reviews),
+    )
+    job_id = job.id
+    # Commit before scheduling background execution so the worker session sees the job
+    # immediately and does not block on uncommitted review row locks.
+    session.commit()
+    logger.info(
+        "Agent 3 job created job_id=%s total=%d input_filename=%s",
+        job_id,
+        len(reviews),
+        input_filename,
+    )
+    return job_id
+
+
+async def enqueue_agent3_job(
+    background_tasks: BackgroundTasks,
+    session: Session,
+    settings: Settings,
+    graph: ReviewIntelligenceGraph,
+    base_catalog: AttributeCatalog,
+    reviews: Sequence[ReviewInput],
+    source_name: str,
+) -> uuid.UUID:
+    """Persist a pending Agent 3 job and schedule background processing."""
+    session_factory = get_session_factory(settings.database_url)
+    job_id = await run_in_threadpool(start_job, session, reviews, source_name)
+    background_tasks.add_task(
+        run_job,
+        job_id,
+        reviews,
+        graph,
+        settings,
+        session_factory,
+        base_catalog=base_catalog,
+    )
+    return job_id
+
+
+def _mark_running_and_load_catalog(
+    session_factory: SessionFactory,
+    job_id: uuid.UUID,
+    base_catalog: AttributeCatalog | None,
+) -> AttributeCatalog:
+    with session_scope(session_factory) as session:
+        mark_job_running(session, job_id)
+        return load_catalog(session, base_catalog=base_catalog)
+
+
+def _save_and_finish(
+    session_factory: SessionFactory,
+    job_id: uuid.UUID,
+    reviews: Sequence[ReviewInput],
+    batch: BatchAnalysisResponse,
+) -> None:
+    with session_scope(session_factory) as session:
+        save_agent3_results(session, job_id, reviews, batch)
+        finish_job(session, job_id, batch)
+
+
+def _persist_job_failure(
+    session_factory: SessionFactory,
+    job_id: uuid.UUID,
+    error_type: str,
+) -> None:
+    with session_scope(session_factory) as session:
+        fail_job(session, job_id, error_type)
+
+
+async def run_job(
+    job_id: uuid.UUID,
+    reviews: Sequence[ReviewInput],
+    graph: ReviewIntelligenceGraph,
+    settings: Settings,
+    session_factory: SessionFactory,
+    *,
+    base_catalog: AttributeCatalog | None = None,
+) -> None:
+    """Execute an Agent 3 batch job in the background and persist results atomically."""
+    try:
+        catalog = await run_in_threadpool(
+            _mark_running_and_load_catalog,
+            session_factory,
+            job_id,
+            base_catalog,
+        )
+        batch = await run_agent3_batch(
+            reviews,
+            catalog,
+            graph,
+            concurrency=settings.review_intelligence_concurrency,
+            recurring_min_mentions=settings.recurring_min_mentions,
+        )
+        await run_in_threadpool(
+            _save_and_finish,
+            session_factory,
+            job_id,
+            reviews,
+            batch,
+        )
+        logger.info(
+            "Agent 3 job completed job_id=%s total=%d succeeded=%d failed=%d",
+            job_id,
+            batch.total,
+            batch.succeeded,
+            batch.failed,
+        )
+    except Exception as exc:
+        error_type = type(exc).__name__
+        logger.error("Agent 3 job failed job_id=%s error_type=%s", job_id, error_type)
+        try:
+            await run_in_threadpool(_persist_job_failure, session_factory, job_id, error_type)
+        except Exception as persist_exc:
+            logger.error(
+                "Failed to mark Agent 3 job failed job_id=%s error_type=%s",
+                job_id,
+                type(persist_exc).__name__,
+            )
+
+
+def get_job_status(session: Session, job_id: uuid.UUID) -> Job:
+    """Fetch a persisted `Job` by ID or raise `JobNotFoundError`."""
+    job = session.get(Job, job_id)
+    if job is None:
+        raise JobNotFoundError(f"Job not found: {job_id}")
+    return job
+
+
+def _require_completed_job(session: Session, job_id: uuid.UUID) -> Job:
+    job = get_job_status(session, job_id)
+    if job.status != JobStatus.completed.value:
+        raise JobNotCompletedError(job.status)
+    return job
+
+
+def get_completed_job_results(
+    session: Session,
+    job_id: uuid.UUID,
+    *,
+    recurring_min_mentions: int = 2,
+) -> JobResultsResponse:
+    """Return reconstructed `JobResultsResponse` for a completed Agent 3 job."""
+    _require_completed_job(session, job_id)
+    reviews, batch = load_batch_for_export(
+        session,
+        job_id,
+        recurring_min_mentions=recurring_min_mentions,
+    )
+    return JobResultsResponse(
+        results=batch.results,
+        attribute_importance=batch.attribute_importance,
+        recurring_positive=batch.recurring_positive,
+        recurring_negative=batch.recurring_negative,
+        total=batch.total,
+        succeeded=batch.succeeded,
+        failed=batch.failed,
+        reviews=[ReviewContext.from_review_input(review) for review in reviews],
+    )
+
+
+def build_job_excel(
+    session: Session,
+    job_id: uuid.UUID,
+    *,
+    recurring_min_mentions: int = 2,
+) -> bytes:
+    """Export a persisted Agent 3 job to in-memory `.xlsx` bytes."""
+    reviews, batch = load_batch_for_export(
+        session,
+        job_id,
+        recurring_min_mentions=recurring_min_mentions,
+    )
+    buffer = BytesIO()
+    write_agent3_excel(buffer, reviews, batch)
+    return buffer.getvalue()
+
+
+def get_completed_job_excel(
+    session: Session,
+    job_id: uuid.UUID,
+    *,
+    recurring_min_mentions: int = 2,
+) -> bytes:
+    """Validate completion and build the `.xlsx` download payload for an Agent 3 job."""
+    _require_completed_job(session, job_id)
+    return build_job_excel(
+        session,
+        job_id,
+        recurring_min_mentions=recurring_min_mentions,
+    )
+
