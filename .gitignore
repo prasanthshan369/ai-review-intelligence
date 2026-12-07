@@ -14,10 +14,20 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage/
 *.egg-info/
 dist/
 build/
 data/output/*
 !data/output/.gitkeep
 *.log
+*.tmp
+*.bak
+.DS_Store
+node_modules/
+web/node_modules/
+web/dist/
+web/coverage/
+web/.env
+web/openapi.json
 
