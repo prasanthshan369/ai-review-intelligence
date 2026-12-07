@@ -1,0 +1,19 @@
+import type { Sentiment } from '@/shared/api/types'
+import type { BadgeVariant } from '@/shared/ui/Badge'
+
+export type SentimentColorKey = 'positive' | 'negative' | 'neutral' | 'mixed'
+
+export const SENTIMENT_META: ReadonlyArray<{
+  name: Sentiment
+  colorKey: SentimentColorKey
+  badgeVariant: BadgeVariant
+}> = [
+  { name: 'Positive', colorKey: 'positive', badgeVariant: 'positive' },
+  { name: 'Negative', colorKey: 'negative', badgeVariant: 'negative' },
+  { name: 'Neutral', colorKey: 'neutral', badgeVariant: 'neutral' },
+  { name: 'Mixed', colorKey: 'mixed', badgeVariant: 'mixed' },
+]
+
+export const SENTIMENT_BADGE_VARIANTS = Object.fromEntries(
+  SENTIMENT_META.map((item) => [item.name, item.badgeVariant]),
+) as Record<Sentiment, BadgeVariant>
