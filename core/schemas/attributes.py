@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AttributeDefinition(BaseModel):
@@ -6,8 +6,8 @@ class AttributeDefinition(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    attribute_id: str
-    name: str
-    category: str
+    attribute_id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1)
     parent_id: str | None = None
 

@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -128,6 +129,7 @@ def test_valid_r101_end_to_end_schemas() -> None:
         status=RowStatus.Success,
         analysis=analysis,
         attributes=attributes,
+        evidence_issues=["ambience: Invalid (not found in review)"],
         recommended_improvement_areas=[
             "Increase cleaning frequency in waiting area",
             "Review fee transparency and pricing tiers",
@@ -135,6 +137,7 @@ def test_valid_r101_end_to_end_schemas() -> None:
         processing_date=datetime(2026, 12, 7, 13, 30, tzinfo=UTC),
         error=None,
     )
+    assert success_output.evidence_issues == ["ambience: Invalid (not found in review)"]
 
     failed_output = Agent3Output(
         review_id="R102",
@@ -145,8 +148,10 @@ def test_valid_r101_end_to_end_schemas() -> None:
         processing_date=datetime(2026, 12, 7, 13, 30, tzinfo=UTC),
         error="LLM output failed schema validation",
     )
+    assert failed_output.evidence_issues == []
 
     importance = AttributeImportance(
+        business_name="ABC Clinic Chennai",
         attribute_id="attr_cleanliness",
         attribute="Cleanliness",
         mention_count=1,
@@ -166,6 +171,8 @@ def test_valid_r101_end_to_end_schemas() -> None:
     )
     assert batch.total == 2
     assert len(batch.results) == 2
+    assert batch.recurring_positive == []
+    assert batch.recurring_negative == []
 
 
 def test_llm_output_schemas_exclude_metadata_fields() -> None:
@@ -362,6 +369,7 @@ def test_batch_status_count_mismatch_rejected() -> None:
 def test_attribute_importance_mention_count_mismatch_rejected() -> None:
     with pytest.raises(ValidationError):
         AttributeImportance(
+            business_name="ABC Clinic Chennai",
             attribute_id="attr_cleanliness",
             attribute="Cleanliness",
             mention_count=3,
@@ -370,6 +378,21 @@ def test_attribute_importance_mention_count_mismatch_rejected() -> None:
             neutral_count=0,
             mixed_count=0,
             importance=0.85,
+        )
+
+
+def test_attribute_importance_empty_business_name_rejected() -> None:
+    with pytest.raises(ValidationError):
+        AttributeImportance(
+            business_name="   ",
+            attribute_id="attr_cleanliness",
+            attribute="Cleanliness",
+            mention_count=1,
+            positive_count=1,
+            negative_count=0,
+            neutral_count=0,
+            mixed_count=0,
+            importance=0.5,
         )
 
 
@@ -414,4 +437,83 @@ def test_excel_row_aliases_match_pdf_columns_in_order() -> None:
         recommended_improvement_area="Increase cleaning frequency",
     )
     assert list(row2.model_dump(by_alias=True).keys()) == SHEET2_COLUMNS
+
+    failed_row = ReviewSummaryRow(
+        review_id="R102",
+        business_name="ABC Clinic Chennai",
+        business_category="Healthcare",
+        overall_sentiment=None,
+        overall_sentiment_score=None,
+        ai_analysis="Analysis failed: LLMServerError: 503",
+        processing_date="2026-12-07 13:30:00 UTC",
+    )
+    assert failed_row.overall_sentiment is None
+    assert failed_row.overall_sentiment_score is None
+    assert list(failed_row.model_dump(by_alias=True).keys()) == SHEET1_COLUMNS
+
+    with pytest.raises(ValidationError):
+        ReviewSummaryRow(
+            review_id="R103",
+            business_name="ABC Clinic Chennai",
+            business_category="Healthcare",
+            overall_sentiment="Positive",
+            overall_sentiment_score=1.5,
+            ai_analysis="Invalid score",
+            processing_date="2026-12-07 13:30:00 UTC",
+        )
+
+
+@pytest.mark.parametrize("blank_value", ["", "   "])
+@pytest.mark.parametrize("field_name", ["customer_experience", "customer_intent", "ai_analysis"])
+def test_empty_review_analysis_strings_rejected(field_name: str, blank_value: str) -> None:
+    payload: dict[str, Any] = _make_r101_analysis().model_dump()
+    payload[field_name] = blank_value
+    with pytest.raises(ValidationError):
+        ReviewAnalysis.model_validate(payload)
+
+
+@pytest.mark.parametrize("blank_value", ["", "   "])
+@pytest.mark.parametrize(
+    "field_name",
+    ["attribute_id", "attribute", "attribute_category", "customer_feedback"],
+)
+def test_empty_attribute_sentiment_strings_rejected(field_name: str, blank_value: str) -> None:
+    payload: dict[str, Any] = _make_r101_attributes()[0].model_dump()
+    payload[field_name] = blank_value
+    with pytest.raises(ValidationError):
+        AttributeSentiment.model_validate(payload)
+
+
+@pytest.mark.parametrize("blank_value", ["", "   "])
+@pytest.mark.parametrize("field_name", ["attribute_id", "name", "category"])
+def test_empty_attribute_definition_strings_rejected(field_name: str, blank_value: str) -> None:
+    payload: dict[str, Any] = {
+        "attribute_id": "cleanliness",
+        "name": "Cleanliness",
+        "category": "Restaurant / Hotel",
+        "parent_id": None,
+    }
+    payload[field_name] = blank_value
+    with pytest.raises(ValidationError):
+        AttributeDefinition.model_validate(payload)
+
+
+def test_duplicate_review_id_in_batch_results_rejected() -> None:
+    first = Agent3Output(
+        review_id="R101",
+        status=RowStatus.Success,
+        analysis=_make_r101_analysis(),
+        attributes=_make_r101_attributes(),
+        processing_date=datetime(2026, 12, 7, 13, 30, tzinfo=UTC),
+    )
+    duplicate = first.model_copy(deep=True)
+
+    with pytest.raises(ValidationError, match="Duplicate review_id"):
+        BatchAnalysisResponse(
+            results=[first, duplicate],
+            attribute_importance=[],
+            total=2,
+            succeeded=2,
+            failed=0,
+        )
 

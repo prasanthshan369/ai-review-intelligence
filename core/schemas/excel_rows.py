@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from core.schemas.review import ReviewInput
+
 SHEET1_NAME = "Review Summary"
 SHEET1_COLUMNS = [
     "Review ID",
@@ -33,6 +35,25 @@ SHEET2_COLUMNS = [
 ]
 
 
+class RowError(BaseModel):
+    """Validation or duplicate-ID error recorded for a single Excel data row."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    row_number: int = Field(..., ge=2)
+    review_id: str | None = None
+    reason: str = Field(..., min_length=1)
+
+
+class ReadResult(BaseModel):
+    """Validated reviews and per-row errors parsed from an input Excel file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reviews: list[ReviewInput]
+    errors: list[RowError] = Field(default_factory=list)
+
+
 class ReviewSummaryRow(BaseModel):
     """Serialized Excel row representation for Sheet 1 (Review Summary)."""
 
@@ -41,14 +62,16 @@ class ReviewSummaryRow(BaseModel):
     review_id: str = Field(..., alias="Review ID")
     business_name: str = Field(..., alias="Business Name")
     business_category: str = Field(..., alias="Business Category")
-    overall_sentiment: str = Field(..., alias="Overall Sentiment")
-    overall_sentiment_score: float = Field(..., ge=0.0, le=1.0, alias="Overall Sentiment Score")
-    customer_experience: str = Field(..., alias="Customer Experience")
-    key_topics: str = Field(..., alias="Key Topics")
-    positive_aspects: str = Field(..., alias="Positive Aspects")
-    negative_aspects: str = Field(..., alias="Negative Aspects")
-    customer_intent: str = Field(..., alias="Customer Intent")
-    complaint_category: str = Field(..., alias="Complaint Category")
+    overall_sentiment: str | None = Field(default=None, alias="Overall Sentiment")
+    overall_sentiment_score: float | None = Field(
+        default=None, ge=0.0, le=1.0, alias="Overall Sentiment Score"
+    )
+    customer_experience: str = Field(default="", alias="Customer Experience")
+    key_topics: str = Field(default="", alias="Key Topics")
+    positive_aspects: str = Field(default="", alias="Positive Aspects")
+    negative_aspects: str = Field(default="", alias="Negative Aspects")
+    customer_intent: str = Field(default="", alias="Customer Intent")
+    complaint_category: str = Field(default="", alias="Complaint Category")
     ai_analysis: str = Field(..., alias="AI Analysis")
     processing_date: str = Field(..., alias="Processing Date")
 

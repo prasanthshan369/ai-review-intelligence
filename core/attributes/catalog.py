@@ -42,11 +42,10 @@ class AttributeCatalog:
             return self._canonical_lookup[key]
         return self._alias_lookup.get(key)
 
-    def _category_bucket_key(self, category: str) -> str:
+    def category_key(self, category: str) -> str:
+        """Return canonical category name if known, else a normalized lowercase lookup key."""
         resolved = self.resolve_category(category)
-        if resolved is not None:
-            return resolved
-        return _normalize_category_key(category)
+        return resolved if resolved is not None else _normalize_category_key(category)
 
     def get_attributes(
         self,
@@ -81,7 +80,7 @@ class AttributeCatalog:
             raise AttributeCatalogError("attribute.category must be a non-empty string")
 
         resolved = self.resolve_category(clean_category)
-        bucket_key = resolved if resolved is not None else _normalize_category_key(clean_category)
+        bucket_key = self.category_key(clean_category)
         stored_category = resolved if resolved is not None else clean_category
         normalized_attr = attribute.model_copy(update={"category": stored_category})
 
@@ -136,29 +135,7 @@ class AttributeCatalog:
         return chain
 
     @staticmethod
-    def validate_definitions(definitions: Sequence[AttributeDefinition]) -> None:
-        """Validate uniqueness, parent existence, and acyclicity within a single category view."""
-        by_id: dict[str, AttributeDefinition] = {}
-        for defn in definitions:
-            if not defn.attribute_id:
-                raise AttributeCatalogError("attribute_id must be a non-empty string")
-            if not defn.name:
-                raise AttributeCatalogError(
-                    f"name must be non-empty for attribute '{defn.attribute_id}'"
-                )
-            if defn.attribute_id in by_id:
-                raise AttributeCatalogError(
-                    f"Duplicate attribute_id '{defn.attribute_id}' in category '{defn.category}'"
-                )
-            by_id[defn.attribute_id] = defn
-
-        for defn in definitions:
-            if defn.parent_id is not None and defn.parent_id not in by_id:
-                raise AttributeCatalogError(
-                    f"Parent attribute '{defn.parent_id}' does not exist in category "
-                    f"'{defn.category}'"
-                )
-
+    def _validate_acyclic(by_id: dict[str, AttributeDefinition]) -> None:
         # 0 = unvisited, 1 = visiting (on active path), 2 = verified acyclic
         state: dict[str, int] = {}
         for start_id in by_id:
@@ -182,4 +159,30 @@ class AttributeCatalog:
 
             for node_id in path:
                 state[node_id] = 2
+
+    @staticmethod
+    def validate_definitions(definitions: Sequence[AttributeDefinition]) -> None:
+        """Validate uniqueness, parent existence, and acyclicity within a single category view."""
+        by_id: dict[str, AttributeDefinition] = {}
+        for defn in definitions:
+            if not defn.attribute_id:
+                raise AttributeCatalogError("attribute_id must be a non-empty string")
+            if not defn.name:
+                raise AttributeCatalogError(
+                    f"name must be non-empty for attribute '{defn.attribute_id}'"
+                )
+            if defn.attribute_id in by_id:
+                raise AttributeCatalogError(
+                    f"Duplicate attribute_id '{defn.attribute_id}' in category '{defn.category}'"
+                )
+            by_id[defn.attribute_id] = defn
+
+        for defn in definitions:
+            if defn.parent_id is not None and defn.parent_id not in by_id:
+                raise AttributeCatalogError(
+                    f"Parent attribute '{defn.parent_id}' does not exist in category "
+                    f"'{defn.category}'"
+                )
+
+        AttributeCatalog._validate_acyclic(by_id)
 

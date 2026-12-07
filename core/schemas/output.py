@@ -16,6 +16,7 @@ class Agent3Output(BaseModel):
     status: RowStatus
     analysis: ReviewAnalysis | None = None
     attributes: list[AttributeSentiment] = Field(default_factory=list)
+    evidence_issues: list[str] = Field(default_factory=list)
     recommended_improvement_areas: list[str] = Field(default_factory=list)
     processing_date: datetime
     error: str | None = None
@@ -34,6 +35,7 @@ class AttributeImportance(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    business_name: str = Field(..., min_length=1)
     attribute_id: str
     attribute: str
     mention_count: int = Field(..., ge=0)
@@ -66,6 +68,8 @@ class BatchAnalysisResponse(BaseModel):
 
     results: list[Agent3Output]
     attribute_importance: list[AttributeImportance]
+    recurring_positive: list[AttributeImportance] = Field(default_factory=list)
+    recurring_negative: list[AttributeImportance] = Field(default_factory=list)
     total: int = Field(..., ge=0)
     succeeded: int = Field(..., ge=0)
     failed: int = Field(..., ge=0)
@@ -78,5 +82,14 @@ class BatchAnalysisResponse(BaseModel):
         actual_failed = sum(1 for item in self.results if item.status == RowStatus.Failed)
         if self.succeeded != actual_succeeded or self.failed != actual_failed:
             raise ValueError("succeeded and failed must match Success and Failed result counts")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_unique_review_ids(self) -> Self:
+        seen_ids: set[str] = set()
+        for item in self.results:
+            if item.review_id in seen_ids:
+                raise ValueError(f"Duplicate review_id in results: {item.review_id}")
+            seen_ids.add(item.review_id)
         return self
 

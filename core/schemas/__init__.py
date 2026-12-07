@@ -1,4 +1,4 @@
-from core.schemas.analysis import AttributeSentiment, ReviewAnalysis
+from core.schemas.analysis import AttributeAnalysisResult, AttributeSentiment, ReviewAnalysis
 from core.schemas.attributes import AttributeDefinition
 from core.schemas.enums import RowStatus, Sentiment
 from core.schemas.excel_rows import (
@@ -7,21 +7,26 @@ from core.schemas.excel_rows import (
     SHEET2_COLUMNS,
     SHEET2_NAME,
     AttributeSentimentRow,
+    ReadResult,
     ReviewSummaryRow,
+    RowError,
 )
 from core.schemas.output import Agent3Output, AttributeImportance, BatchAnalysisResponse
 from core.schemas.review import ReviewInput
 
 __all__ = [
     "Agent3Output",
+    "AttributeAnalysisResult",
     "AttributeDefinition",
     "AttributeImportance",
     "AttributeSentiment",
     "AttributeSentimentRow",
     "BatchAnalysisResponse",
+    "ReadResult",
     "ReviewAnalysis",
     "ReviewInput",
     "ReviewSummaryRow",
+    "RowError",
     "RowStatus",
     "SHEET1_COLUMNS",
     "SHEET1_NAME",

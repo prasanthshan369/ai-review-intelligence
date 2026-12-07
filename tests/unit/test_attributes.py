@@ -48,6 +48,8 @@ def test_resolve_category_canonical_and_aliases() -> None:
     assert catalog.resolve_category("shop") == "Retail / Shopping"
     assert catalog.resolve_category("Unknown Vertical") is None
     assert catalog.resolve_category("   ") is None
+    assert catalog.category_key("  clinic ") == "Hospital / Healthcare"
+    assert catalog.category_key("  Pet  /  Grooming ") == "pet / grooming"
 
 
 def test_unknown_category_returns_empty_or_brand_customs_without_error() -> None:
