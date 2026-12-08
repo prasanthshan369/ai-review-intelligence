@@ -145,7 +145,7 @@ Copy `.env.example` to `.env` at the repository root:
 | `TEST_DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/gbp_review_intelligence_test` | Dedicated PostgreSQL database URL used by `pytest -m db` |
 | `LOG_LEVEL` | `INFO` | Root Python log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
-Optional frontend config (`web/.env.example`): `VITE_API_BASE_URL=/api` (used by Vite dev proxy to forward `/api/*` to `http://localhost:8000`).
+Optional frontend config (`web/.env.example`): `VITE_API_BASE_URL=/api` (used by Vite dev proxy to forward `/api/*` to `http://localhost:8000`); `VITE_SHOW_API_STATUS=true` shows the green "API ok" header badge for demos (default off: the header only shows a "Service unavailable/degraded" indicator with retry when the API or database is down).
 
 ---
 

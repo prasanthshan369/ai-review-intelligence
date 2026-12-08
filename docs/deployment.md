@@ -58,6 +58,7 @@ This guide covers deploying **ProManage AI Review Intelligence (Agent 3 + Agent 
 3. Framework Preset: `Vite` (`npm run build`, output `dist`). `web/vercel.json` handles React Router SPA rewrites while preserving `/samples/sample_reviews.xlsx`.
 4. Add Environment Variable:
    - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (no trailing slash)
+   - Optional `VITE_SHOW_API_STATUS=true` to show the green "API ok" header badge during the demo (default off; a "Service unavailable" indicator always appears when the API is down)
 5. Deploy, then update `CORS_ORIGINS` on Render to match the exact Vercel production URL.
 
 ---
