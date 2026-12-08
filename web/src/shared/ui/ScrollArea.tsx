@@ -1,13 +1,11 @@
 import type { HTMLAttributes } from 'react'
 
-const DEFAULT_MAX_HEIGHT = 'min(60vh, 560px)'
-
 interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   maxHeight?: string
 }
 
 export function ScrollArea({
-  maxHeight = DEFAULT_MAX_HEIGHT,
+  maxHeight,
   className = '',
   style,
   tabIndex = 0,
@@ -21,7 +19,7 @@ export function ScrollArea({
     <div
       tabIndex={tabIndex}
       aria-label={resolvedAriaLabel}
-      style={{ maxHeight, ...style }}
+      style={maxHeight ? { maxHeight, ...style } : style}
       className={[
         'overflow-auto rounded-xl border border-border bg-surface text-text',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',

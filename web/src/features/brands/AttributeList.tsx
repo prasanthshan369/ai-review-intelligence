@@ -76,7 +76,7 @@ export function AttributeList({
   }
 
   return (
-    <ScrollArea aria-label="Brand attributes" className="shadow-sm lg:h-full lg:max-h-none!">
+    <ScrollArea aria-label="Brand attributes" className="max-h-[36rem] lg:h-full lg:max-h-none">
       <div className="divide-y divide-border">
         {groups.map((group) => (
           <section key={group.category} aria-label={group.category}>
@@ -87,7 +87,7 @@ export function AttributeList({
 
             <ul className="divide-y divide-border bg-surface">
               {group.nodes.map(({ item, depth }) => (
-                <li key={`${item.category}::${item.attribute_id}`} className="px-4 py-2.5">
+                <li key={`${item.category}::${item.attribute_id}`} className="px-4 py-2">
                   <div
                     className="flex flex-wrap items-center justify-between gap-2"
                     style={{ paddingLeft: `${depth * 1.25}rem` }}
@@ -99,13 +99,13 @@ export function AttributeList({
                           aria-hidden="true"
                         />
                       ) : null}
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text">{item.name}</div>
-                        <div className="font-mono text-xs text-muted">{item.attribute_id}</div>
-                      </div>
+                      <span className="truncate text-sm font-medium text-text">{item.name}</span>
                     </div>
 
-                    {item.is_custom ? <Badge variant="info">Custom</Badge> : null}
+                    <div className="flex shrink-0 items-center gap-2">
+                      {item.is_custom ? <Badge variant="info">Custom</Badge> : null}
+                      <code className="font-mono text-xs text-muted">{item.attribute_id}</code>
+                    </div>
                   </div>
                 </li>
               ))}

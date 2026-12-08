@@ -21,7 +21,10 @@ export function EvidenceAttributeCard({
   const matchedVerbatim = highlightSegments(reviewText, attr.evidence).some((seg) => seg.match)
 
   return (
-    <Card padding="sm" className={isFocused ? 'border-brand ring-1 ring-focus-ring' : undefined}>
+    <Card
+      padding="sm"
+      className={isFocused ? 'ring-2 ring-surface ring-offset-2 ring-offset-bg' : undefined}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">

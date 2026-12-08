@@ -1,5 +1,5 @@
 import { LogOut, MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { HealthBadge } from '@/app/layout/HealthBadge'
 import { ThemeToggle } from '@/app/layout/ThemeToggle'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -30,9 +30,12 @@ export function AppLayout() {
     <div className="min-h-screen bg-bg text-text">
       <header className="border-b border-border bg-surface">
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 lg:px-8">
-          <span className="hidden shrink-0 text-base font-semibold tracking-tight text-text lg:inline">
+          <Link
+            to="/"
+            className="hidden shrink-0 cursor-pointer rounded-md text-base font-semibold tracking-tight text-text transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring lg:inline"
+          >
             AI Review Intelligence
-          </span>
+          </Link>
           <nav
             aria-label="Main navigation"
             className="order-last flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1"
@@ -56,7 +59,7 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
+      <main className="w-full px-4 pt-6 pb-6 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
         <Outlet />
       </main>
     </div>

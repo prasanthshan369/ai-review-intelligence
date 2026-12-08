@@ -34,7 +34,8 @@ export function ApprovalQueueTable({
     features: approvalQueueFeatures,
     columns: approvalQueueColumns,
     data: rows,
-    initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+    // 6 single-line rows keep the whole page (tiles, tabs, table, bottom gap) on a laptop screen.
+    initialState: { pagination: { pageIndex: 0, pageSize: 6 } },
   })
 
   const pageRows = table.getRowModel().rows
@@ -60,9 +61,13 @@ export function ApprovalQueueTable({
         ))}
       </div>
 
-      <ScrollArea aria-label="Approval queue">
-        <table className="min-w-full divide-y divide-border text-left text-sm">
-          <thead className="text-xs text-muted">
+      {/* Fixed height (header + 6 rows) so switching filters or an empty result never
+          makes the page jump; the empty message is centred in the same area. */}
+      <ScrollArea aria-label="Approval queue" className="h-[26rem]">
+        <table
+          className={`min-w-full divide-y divide-border text-left text-sm ${pageRows.length === 0 ? 'h-full' : ''}`}
+        >
+          <thead className="text-xs text-text">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -75,13 +80,13 @@ export function ApprovalQueueTable({
                       aria-sort={
                         sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
                       }
-                      className="sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface px-4 py-3 font-medium"
+                      className="sticky top-0 z-10 whitespace-nowrap border-b-2 border-border bg-surface px-4 py-3 font-semibold"
                     >
                       {canSort ? (
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1 rounded font-medium text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          className="inline-flex items-center gap-1 rounded font-semibold text-text transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                         >
                           <table.FlexRender header={header} />
                           {sorted === 'asc' ? (
@@ -106,7 +111,7 @@ export function ApprovalQueueTable({
               <tr>
                 <td
                   colSpan={approvalQueueColumns.length}
-                  className="px-4 py-10 text-center text-sm text-muted"
+                  className="px-4 py-10 text-center align-middle text-sm text-muted"
                 >
                   {items.length === 0
                     ? 'No generated responses yet.'

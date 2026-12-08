@@ -32,7 +32,7 @@ export function ReviewTable({ rows, selectedBusiness, onSelectRow }: ReviewTable
     columns: reviewTableColumns,
     data: businessRows,
     initialState: {
-      pagination: { pageIndex: 0, pageSize: 20 },
+      pagination: { pageIndex: 0, pageSize: 7 },
     },
     globalFilterFn: 'includesString',
     getColumnCanGlobalFilter: (column) => GLOBAL_FILTER_COLUMN_IDS.has(column.id),
@@ -71,7 +71,7 @@ export function ReviewTable({ rows, selectedBusiness, onSelectRow }: ReviewTable
 
       <ScrollArea aria-label="Reviews table">
         <table className="min-w-full divide-y divide-border text-left text-sm">
-          <thead className="text-xs text-muted">
+          <thead className="text-xs text-text">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -90,13 +90,13 @@ export function ReviewTable({ rows, selectedBusiness, onSelectRow }: ReviewTable
                       key={header.id}
                       scope="col"
                       aria-sort={ariaSort}
-                      className="sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface px-4 py-3 font-medium"
+                      className="sticky top-0 z-10 whitespace-nowrap border-b-2 border-border bg-surface px-4 py-3 font-semibold"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1 rounded font-medium text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          className="inline-flex items-center gap-1 rounded font-semibold text-text transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                         >
                           <table.FlexRender header={header} />
                           {sorted === 'asc' ? (

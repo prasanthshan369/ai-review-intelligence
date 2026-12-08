@@ -18,4 +18,10 @@ describe('AppLayout', () => {
       ['Brand Settings', '/brands'],
     ])
   })
+
+  it('links the brand title back to the start page', () => {
+    renderWithProviders(<AppLayout />, { initialEntries: ['/brands'] })
+    const home = screen.getByRole('link', { name: 'AI Review Intelligence' })
+    expect(home).toHaveAttribute('href', '/')
+  })
 })

@@ -1,6 +1,12 @@
-import { CheckCircle2, RotateCcw } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { ArrowRight, CheckCircle2, History, RotateCcw, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
+import {
+  clearLastAnalysisJobId,
+  getLastAnalysisJobId,
+  setLastAnalysisJobId,
+} from '@/features/jobs/lastJobStorage'
 import { HowItWorks } from '@/features/upload/HowItWorks'
 import { UploadForm } from '@/features/upload/UploadForm'
 import { useCreateExcelJob } from '@/features/upload/useCreateExcelJob'
@@ -39,14 +45,75 @@ function SkippedRowsTable({ rowErrors }: { rowErrors: RowError[] }) {
   )
 }
 
+function RecentAnalysisBanner({
+  jobId,
+  onDismiss,
+}: {
+  jobId: string
+  onDismiss: () => void
+}) {
+  return (
+    <Card
+      padding="sm"
+      className="flex flex-col gap-3 border-brand/30 bg-surface sm:flex-row sm:items-center sm:justify-between"
+      role="region"
+      aria-label="Previous analysis"
+    >
+      <div className="flex items-start gap-3">
+        <div className="rounded-lg bg-brand/10 p-2 text-brand">
+          <History className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-text">Previous analysis available</p>
+          <p className="mt-0.5 text-xs text-muted">
+            Return to your recent results for job{' '}
+            <code title={jobId} className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text">
+              {jobId.slice(0, 8)}
+            </code>{' '}
+            without re-uploading.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <Link
+          to={`/results/${encodeURIComponent(jobId)}`}
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          View previous results
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onDismiss}
+          aria-label="Dismiss previous analysis"
+          title="Dismiss"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Dismiss</span>
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
 export function UploadPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeJobId = searchParams.get('job')?.trim() || null
+  const [recentJobId, setRecentJobId] = useState<string | null>(() => getLastAnalysisJobId())
   const uploadMutation = useCreateExcelJob()
+
+  useEffect(() => {
+    if (activeJobId) {
+      setLastAnalysisJobId(activeJobId)
+    }
+  }, [activeJobId])
 
   function handleSubmitFile(file: File) {
     uploadMutation.mutate(file, {
       onSuccess: (created) => {
+        setLastAnalysisJobId(created.job_id)
+        setRecentJobId(created.job_id)
         setSearchParams({ job: created.job_id })
       },
     })
@@ -54,6 +121,7 @@ export function UploadPage() {
 
   function handleUploadAnother() {
     uploadMutation.reset()
+    setRecentJobId(getLastAnalysisJobId())
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.delete('job')
@@ -61,17 +129,29 @@ export function UploadPage() {
     })
   }
 
+  function handleDismissRecent() {
+    clearLastAnalysisJobId()
+    setRecentJobId(null)
+  }
+
   if (!activeJobId) {
     return (
-      <div className="space-y-6">
-        <UploadForm
-          onSubmitFile={handleSubmitFile}
-          isPending={uploadMutation.isPending}
-          uploadPercent={uploadMutation.uploadPercent}
-          error={uploadMutation.error}
-          onClearError={uploadMutation.reset}
-        />
-        <HowItWorks />
+      // Fill the viewport below the header on wide screens: upload card and the How it works
+      // banner sit side by side and stretch, so no large blank area is left at the bottom.
+      <div className="flex flex-col gap-6 lg:min-h-[calc(100vh-7.5rem)]">
+        {recentJobId ? (
+          <RecentAnalysisBanner jobId={recentJobId} onDismiss={handleDismissRecent} />
+        ) : null}
+        <div className="grid gap-6 lg:flex-1 lg:grid-cols-[3fr_2fr]">
+          <UploadForm
+            onSubmitFile={handleSubmitFile}
+            isPending={uploadMutation.isPending}
+            uploadPercent={uploadMutation.uploadPercent}
+            error={uploadMutation.error}
+            onClearError={uploadMutation.reset}
+          />
+          <HowItWorks />
+        </div>
       </div>
     )
   }

@@ -59,7 +59,7 @@ export function BrandSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-text">Brand Settings</h1>
+        <h1 className="page-title text-xl font-semibold tracking-tight text-text">Brand Settings</h1>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
           <Info className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
           <span>New attributes apply to jobs uploaded after you add them.</span>
@@ -108,19 +108,18 @@ export function BrandSettingsPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:relative lg:col-span-7">
-          <div className="lg:absolute lg:inset-0">
-            <AttributeList
-              brandName={activeBrand}
-              items={filteredAttributesQuery.data}
-              isPending={filteredAttributesQuery.isPending}
-              isError={filteredAttributesQuery.isError}
-              error={filteredAttributesQuery.error}
-            />
-          </div>
+      {/* Two equal panels: same width and the same fixed height; each scrolls inside. */}
+      <div className="grid grid-cols-1 gap-6 lg:h-[36rem] lg:grid-cols-2">
+        <div className="min-h-0 lg:h-full">
+          <AttributeList
+            brandName={activeBrand}
+            items={filteredAttributesQuery.data}
+            isPending={filteredAttributesQuery.isPending}
+            isError={filteredAttributesQuery.isError}
+            error={filteredAttributesQuery.error}
+          />
         </div>
-        <div className="self-start lg:sticky lg:top-4 lg:col-span-5">
+        <div className="min-h-0 lg:h-full">
           <AddAttributeForm
             brandName={activeBrand}
             categories={categories}

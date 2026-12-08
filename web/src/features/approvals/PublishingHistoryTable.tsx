@@ -64,15 +64,19 @@ export function PublishingHistoryTable({
         ))}
       </div>
 
-      <ScrollArea aria-label="Publishing history">
-        <table className="min-w-full divide-y divide-border text-left text-sm">
-          <thead className="text-xs text-muted">
+      {/* Fixed height (header + 6 rows) so switching filters or an empty result never
+          makes the page jump; the empty message is centred in the same area. */}
+      <ScrollArea aria-label="Publishing history" className="h-[26rem]">
+        <table
+          className={`min-w-full divide-y divide-border text-left text-sm ${rows.length === 0 ? 'h-full' : ''}`}
+        >
+          <thead className="text-xs text-text">
             <tr>
               {HEADERS.map((header) => (
                 <th
                   key={header}
                   scope="col"
-                  className="sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface px-4 py-3 font-medium"
+                  className="sticky top-0 z-10 whitespace-nowrap border-b-2 border-border bg-surface px-4 py-3 font-semibold"
                 >
                   {header}
                 </th>
@@ -82,7 +86,10 @@ export function PublishingHistoryTable({
           <tbody className="divide-y divide-border bg-surface">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={HEADERS.length} className="px-4 py-10 text-center text-sm text-muted">
+                <td
+                  colSpan={HEADERS.length}
+                  className="px-4 py-10 text-center align-middle text-sm text-muted"
+                >
                   {hasAnyAttempt
                     ? `No ${filter.toLowerCase()} publishing records.`
                     : 'No publishing history yet. Approve a reply and use Publish (Mock).'}

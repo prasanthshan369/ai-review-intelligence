@@ -34,7 +34,7 @@ export function ThemeToggle() {
               'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
               isActive
-                ? 'bg-surface text-text shadow-xs'
+                ? 'bg-brand text-brand-foreground shadow-xs'
                 : 'text-muted hover:text-text',
             ].join(' ')}
           >

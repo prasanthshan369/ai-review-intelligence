@@ -59,7 +59,7 @@ export const approvalQueueColumns = columnHelper.columns([
     id: 'review_text',
     header: 'Customer review',
     enableSorting: false,
-    cell: (ctx) => <p className="line-clamp-2 min-w-48 max-w-xs text-sm text-muted">{ctx.getValue()}</p>,
+    cell: (ctx) => <p className="line-clamp-1 min-w-48 max-w-xs text-sm text-muted">{ctx.getValue()}</p>,
   }),
   columnHelper.accessor((row) => row.reply?.generated_response ?? row.error_details ?? '', {
     id: 'reply',
@@ -68,11 +68,11 @@ export const approvalQueueColumns = columnHelper.columns([
     cell: (ctx) => {
       const item = ctx.row.original
       return item.reply ? (
-        <p className="line-clamp-2 min-w-56 max-w-sm text-sm text-text">
+        <p className="line-clamp-1 min-w-56 max-w-sm text-sm text-text">
           {item.reply.generated_response}
         </p>
       ) : (
-        <p className="line-clamp-2 min-w-56 max-w-sm text-sm text-danger">{item.error_details}</p>
+        <p className="line-clamp-1 min-w-56 max-w-sm text-sm text-danger">{item.error_details}</p>
       )
     },
   }),

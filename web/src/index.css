@@ -6,64 +6,96 @@
 :root {
   color-scheme: light;
 
-  /* Light theme matched to the ProManage site colour scheme (colours only, no assets):
-     cobalt primary buttons, navy text, white cards on a faint blue-white page, cyan accent
-     for informational badges. Status colours are functional (the site has none), muted,
-     and every text colour keeps WCAG AA (>= 4.5:1) on white, the page and its badge tint. */
-  --bg: #f4f6fc;
-  --surface: #ffffff;
-  --surface-muted: #eaeffa;
-  --border: #d3dbef;
-  --text: #0a1a4f;
-  --text-muted: #4b5a86;
+  /* Light theme: white page (#ffffff) with the dark theme's deep blue (#050d2b) for
+     buttons, cards, boxes, and tables; opacity is used only for borders and muted states. */
+  --bg: #ffffff;
+  --surface: #050d2b;
+  --surface-muted: color-mix(in srgb, #ffffff 14%, #050d2b);
+  --border: rgba(5, 13, 43, 0.22);
+  --text: #050d2b;
+  --text-muted: rgba(5, 13, 43, 0.72);
 
-  --brand: #2b5be8;
-  --brand-hover: #1e46c9;
+  --brand: #050d2b;
+  --brand-hover: color-mix(in srgb, #ffffff 16%, #050d2b);
   --brand-foreground: #ffffff;
-  --focus-ring: #2b5be8;
+  --focus-ring: #050d2b;
 
-  --positive: #1f7a4d;
-  --negative: #b42318;
+  --surface-text: #ffffff;
+  --surface-text-muted: rgba(255, 255, 255, 0.72);
+  /* Hairline dividers inside the dark-blue cards: visible structure without heavy lines. */
+  --surface-border: rgba(255, 255, 255, 0.14);
+  --surface-brand: #ffffff;
+  --surface-brand-hover: color-mix(in srgb, #050d2b 10%, #ffffff);
+  --surface-brand-foreground: #050d2b;
+
+  /* Page-level status text is a shade darker so badges stay >= 5:1 on the tinted page. */
+  --positive: #17663f;
+  --negative: #9e1f15;
   --neutral: #475467;
-  --mixed: #9a5b13;
+  --mixed: #844d0f;
 
-  --chart-positive: #3f9a6b;
-  --chart-negative: #d0574c;
-  --chart-neutral: #8a94a3;
-  --chart-mixed: #d49a3a;
+  --surface-positive: #4ade80;
+  --surface-negative: #f87171;
+  --surface-neutral: #cbd5e1;
+  --surface-mixed: #fbbf24;
+  --surface-success: #4ade80;
+  --surface-warning: #fbbf24;
+  --surface-danger: #f87171;
+  --surface-info: #22d3ee;
 
-  --success: #1f7a4d;
-  --warning: #9a5b13;
-  --danger: #b42318;
-  --info: #0a6e80;
+  --chart-positive: #4ade80;
+  --chart-negative: #f87171;
+  --chart-neutral: #cbd5e1;
+  --chart-mixed: #fbbf24;
+
+  --success: #17663f;
+  --warning: #844d0f;
+  --danger: #9e1f15;
+  --info: #085a68;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Dark theme: the site's deep navy sections as page and card surfaces, lighter cobalt
-     primary (navy text on it for contrast), cyan accent. */
+  /* Dark theme: deep dark blue (#050d2b) page with white (#ffffff) buttons, cards, boxes,
+     and tables; opacity is used only for borders and muted states. */
   --bg: #050d2b;
-  --surface: #0a1a4f;
-  --surface-muted: #10256b;
-  --border: #1f357d;
-  --text: #f2f5ff;
-  --text-muted: #a9b6dd;
+  --surface: #ffffff;
+  --surface-muted: color-mix(in srgb, #050d2b 8%, #ffffff);
+  --border: rgba(255, 255, 255, 0.22);
+  --text: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.72);
 
-  --brand: #5b84ff;
-  --brand-hover: #7d9dff;
+  --brand: #ffffff;
+  --brand-hover: color-mix(in srgb, #050d2b 10%, #ffffff);
   --brand-foreground: #050d2b;
-  --focus-ring: #5b84ff;
+  --focus-ring: #ffffff;
+
+  --surface-text: #050d2b;
+  --surface-text-muted: rgba(5, 13, 43, 0.72);
+  --surface-border: rgba(5, 13, 43, 0.12);
+  --surface-brand: #050d2b;
+  --surface-brand-hover: color-mix(in srgb, #ffffff 16%, #050d2b);
+  --surface-brand-foreground: #ffffff;
 
   --positive: #4ade80;
   --negative: #f87171;
   --neutral: #cbd5e1;
   --mixed: #fbbf24;
 
-  --chart-positive: #4ade80;
-  --chart-negative: #f87171;
-  --chart-neutral: #cbd5e1;
-  --chart-mixed: #fbbf24;
+  --surface-positive: #1f7a4d;
+  --surface-negative: #b42318;
+  --surface-neutral: #475467;
+  --surface-mixed: #9a5b13;
+  --surface-success: #1f7a4d;
+  --surface-warning: #9a5b13;
+  --surface-danger: #b42318;
+  --surface-info: #0a6e80;
+
+  --chart-positive: #3f9a6b;
+  --chart-negative: #d0574c;
+  --chart-neutral: #8a94a3;
+  --chart-mixed: #d49a3a;
 
   --success: #4ade80;
   --warning: #fbbf24;
@@ -107,9 +139,91 @@
   }
 }
 
-/* ProManage signature gradient, used only for the Upload page "How it works" banner.
-   White text keeps >= 5:1 contrast even at the lightest stop (#0062ff). */
+/* Surfaces (cards, boxes, tables, drawers) invert against --bg, so re-scope text,
+   border, brand, and status tokens inside .bg-surface to keep contrast readable. */
+.bg-surface {
+  --text: var(--surface-text);
+  --text-muted: var(--surface-text-muted);
+  --border: var(--surface-border);
+  --brand: var(--surface-brand);
+  --brand-hover: var(--surface-brand-hover);
+  --brand-foreground: var(--surface-brand-foreground);
+  --focus-ring: var(--surface-brand);
+  --positive: var(--surface-positive);
+  --negative: var(--surface-negative);
+  --neutral: var(--surface-neutral);
+  --mixed: var(--surface-mixed);
+  --success: var(--surface-success);
+  --warning: var(--surface-warning);
+  --danger: var(--surface-danger);
+  --info: var(--surface-info);
+}
+
+/* Upload page "How it works" banner using the dark blue brand colour and white text. */
 @utility hero-gradient {
-  background-image: linear-gradient(180deg, #0062ff, #002764);
+  background-color: #050d2b;
   color: #ffffff;
+}
+
+/* Form controls inside a surface get a slightly lighter fill than the surface itself so
+   they read as fields, not as part of the card. */
+.bg-surface :is(input, select, textarea) {
+  background-color: var(--surface-muted);
+}
+
+/* Light theme: deep-blue cards on the white page get a soft shadow so stacked cards
+   separate without adding borders or colours. */
+:root:not(.dark) .rounded-xl.bg-surface {
+  border-color: rgba(5, 13, 43, 0.28);
+  box-shadow:
+    0 1px 2px rgba(5, 13, 43, 0.06),
+    0 12px 28px -18px rgba(5, 13, 43, 0.55);
+}
+
+/* Fields keep a clearer outline than the hairline dividers so they stay easy to find. */
+.bg-surface :is(input, select, textarea) {
+  border-color: color-mix(in srgb, var(--surface-text) 28%, transparent);
+}
+
+/* Table header rows read as labels: slightly smaller, spaced capitals, muted. */
+.bg-surface thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--surface-text-muted);
+}
+
+/* Selected tile/tab inside a surface: a lighter shade of the same surface with a cobalt
+   2px ring, a cobalt top bar and a soft glow. Text keeps the surface's own colours, which
+   stay AA on the lighter shade (white 13:1, red 4.8:1 on #12296f; navy 16:1 on #e6edff). */
+:root:not(.dark) .tile-active {
+  background-color: #12296f;
+  box-shadow:
+    inset 0 0 0 2px #5b84ff,
+    inset 0 3px 0 #5b84ff,
+    0 0 0 3px rgba(91, 132, 255, 0.18);
+}
+
+.dark .tile-active {
+  background-color: #e6edff;
+  box-shadow:
+    inset 0 0 0 2px #2b5be8,
+    inset 0 3px 0 #2b5be8,
+    0 0 0 3px rgba(43, 91, 232, 0.16);
+}
+
+/* Zebra rows on every table inside a surface: every second row gets a faint overlay of the
+   other base colour (white on navy, navy on white). In the base layer so row hover and
+   focus utilities still win. */
+@layer base {
+  .bg-surface tbody tr:nth-child(even) {
+    background-color: color-mix(in srgb, var(--surface-text) 6%, transparent);
+  }
+}
+
+/* Page titles that sit on the bare page (not inside a card): a cobalt accent bar on the
+   left so the header block reads as designed, not as loose text. */
+.page-title {
+  border-left: 4px solid #2b5be8;
+  padding-left: 0.75rem;
+  line-height: 1.2;
 }

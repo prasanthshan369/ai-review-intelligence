@@ -1,6 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getLastAnalysisJobId, setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
 import { UploadPage } from '@/features/upload/UploadPage'
 import * as reviewIntelligenceApi from '@/shared/api/reviewIntelligence'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -12,6 +14,7 @@ vi.mock('@/shared/api/reviewIntelligence', () => ({
 
 describe('UploadForm via UploadPage', () => {
   afterEach(() => {
+    window.localStorage.clear()
     vi.resetAllMocks()
   })
 
@@ -75,5 +78,75 @@ describe('UploadForm via UploadPage', () => {
     })
     expect(vi.mocked(reviewIntelligenceApi.createExcelJob).mock.calls[0][0]).toBe(validFile)
     expect(await screen.findByText('Accepted 2 reviews')).toBeInTheDocument()
+    expect(getLastAnalysisJobId()).toBe('job-999')
+  })
+
+  it('shows previous analysis banner with one-click navigation and dismiss without creating a duplicate job', async () => {
+    setLastAnalysisJobId('job-prev-42')
+    const user = userEvent.setup()
+
+    function LocationSpy() {
+      const location = useLocation()
+      return <p>navigated to {location.pathname}</p>
+    }
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<UploadPage />} />
+        <Route path="/results/:jobId" element={<LocationSpy />} />
+      </Routes>,
+      { initialEntries: ['/'] },
+    )
+
+    expect(screen.getByText('Previous analysis available')).toBeInTheDocument()
+    expect(screen.getByText('Upload Reviews Workbook')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'How it works' })).toBeInTheDocument()
+
+    const resultsLink = screen.getByRole('link', { name: /View previous results/i })
+    expect(resultsLink).toHaveAttribute('href', '/results/job-prev-42')
+
+    await user.click(resultsLink)
+    expect(await screen.findByText('navigated to /results/job-prev-42')).toBeInTheDocument()
+    expect(reviewIntelligenceApi.createExcelJob).not.toHaveBeenCalled()
+  })
+
+  it('dismisses previous analysis banner and clears stored job ID', async () => {
+    setLastAnalysisJobId('job-prev-99')
+    const user = userEvent.setup()
+
+    renderWithProviders(<UploadPage />)
+    expect(screen.getByText('Previous analysis available')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Dismiss previous analysis/i }))
+
+    expect(screen.queryByText('Previous analysis available')).not.toBeInTheDocument()
+    expect(getLastAnalysisJobId()).toBeNull()
+  })
+
+  it('accepts a dragged-and-dropped .xlsx file and validates dropped files like picked ones', async () => {
+    vi.mocked(reviewIntelligenceApi.createExcelJob).mockResolvedValue({
+      job_id: 'job-drop',
+      accepted: 1,
+      row_errors: [],
+    })
+    renderWithProviders(<UploadPage />)
+    const dropZone = document.querySelector('label[for="excel-upload-input"]') as HTMLLabelElement
+
+    const csvFile = new File(['a'], 'reviews.csv', { type: 'text/csv' })
+    fireEvent.dragOver(dropZone, { dataTransfer: { files: [csvFile] } })
+    fireEvent.drop(dropZone, { dataTransfer: { files: [csvFile] } })
+    expect(await screen.findByText('Only .xlsx files are supported')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Upload & Analyze/i })).toBeDisabled()
+
+    const xlsx = new File(['x'], 'dropped.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    fireEvent.drop(dropZone, { dataTransfer: { files: [xlsx] } })
+    expect(await screen.findByText(/dropped\.xlsx/)).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: /Upload & Analyze/i })
+    expect(submit).toBeEnabled()
+    await userEvent.setup().click(submit)
+    await waitFor(() => expect(reviewIntelligenceApi.createExcelJob).toHaveBeenCalled())
+    expect(vi.mocked(reviewIntelligenceApi.createExcelJob).mock.calls[0][0]).toBe(xlsx)
   })
 })

@@ -28,9 +28,12 @@ const OPTIONAL_COLUMNS = ['GBP Location ID', 'Reviewer Name', 'Review Date', 'Bu
 /** The one place that uses the brand gradient; all text stays full white for contrast. */
 export function HowItWorks() {
   return (
-    <section aria-label="How it works" className="hero-gradient space-y-5 rounded-xl p-6 shadow-sm">
+    <section
+      aria-label="How it works"
+      className="hero-gradient flex h-full flex-col gap-5 rounded-xl p-6 shadow-sm"
+    >
       <h2 className="text-base font-semibold">How it works</h2>
-      <ol className="grid gap-4 sm:grid-cols-3">
+      <ol className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 lg:gap-6">
         {STEPS.map((step, index) => (
           <li key={step.title} className="flex gap-3">
             <span
@@ -46,7 +49,7 @@ export function HowItWorks() {
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-current/30 pt-4">
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-current/30 pt-4">
         <dl className="space-y-1 text-sm">
           <div>
             <dt className="inline font-semibold">Required columns: </dt>

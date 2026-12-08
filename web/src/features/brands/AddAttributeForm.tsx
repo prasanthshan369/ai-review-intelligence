@@ -118,7 +118,7 @@ export function AddAttributeForm({
     validationError ?? (mutation.error ? formatServerError(mutation.error) : null)
 
   return (
-    <Card>
+    <Card className="lg:h-full lg:overflow-y-auto">
       <h2 className="text-base font-semibold tracking-tight text-text">
         Add Custom Attribute
       </h2>

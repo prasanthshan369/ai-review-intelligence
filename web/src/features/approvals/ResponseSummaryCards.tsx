@@ -77,7 +77,9 @@ export function ResponseSummaryCards({ counts, active, onSelect }: ResponseSumma
         {counts.total} {counts.total === 1 ? 'response' : 'responses'} · {counts.rejected}{' '}
         rejected
       </p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* One navy dashboard strip. The selected tile is inverted (the page's other colour)
+          so it stands out; the rest stay calm navy. */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface p-1.5 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((tile) => {
           const isActive = sameTarget(tile.target, active)
           return (
@@ -87,13 +89,15 @@ export function ResponseSummaryCards({ counts, active, onSelect }: ResponseSumma
               aria-pressed={isActive}
               onClick={() => onSelect(tile.target)}
               className={[
-                'rounded-lg border bg-surface p-4 text-left transition-colors',
+                'rounded-lg p-4 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
-                isActive ? 'border-brand' : 'border-border hover:bg-surface-muted',
+                isActive ? 'tile-active' : 'hover:bg-surface-muted',
               ].join(' ')}
             >
               <span className="text-sm font-medium text-muted">{tile.label}</span>
-              <p className={`mt-1 text-2xl font-semibold tracking-tight ${tile.tone}`}>
+              <p
+                className={`mt-1 text-2xl font-semibold tracking-tight ${tile.tone}`}
+              >
                 {tile.value}
               </p>
               <span className="mt-1 block text-xs text-muted">{tile.hint}</span>

@@ -95,7 +95,7 @@ export function ResponsesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-text">
+          <h1 className="page-title text-xl font-semibold tracking-tight text-text">
             Review Response Intelligence Agent
           </h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -146,44 +146,56 @@ export function ResponsesPage() {
               Showing the first {RESPONSE_LIST_LIMIT} responses; counts cover only these.
             </p>
           ) : null}
-          <div role="tablist" aria-label="Response views" className="flex gap-2 border-b border-border">
-            {TABS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                id={`tab-${option.id}`}
-                aria-selected={tab === option.id}
-                aria-controls={`panel-${option.id}`}
-                onClick={() => setTab(option.id)}
-                className={[
-                  '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
-                  tab === option.id
-                    ? 'border-brand text-text'
-                    : 'border-transparent text-muted hover:text-text',
-                ].join(' ')}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-            {tab === 'queue' ? (
-              <ApprovalQueueTable
-                items={items}
-                filter={filter}
-                onFilterChange={setFilter}
-                onSelect={handleSelect}
-              />
-            ) : (
-              <PublishingHistoryTable
-                items={items}
-                filter={historyFilter}
-                onFilterChange={setHistoryFilter}
-                onSelect={handleSelect}
-              />
-            )}
+          {/* Tabs sit in the panel's own navy header band so tabs and content read as one unit. */}
+          <div>
+            <div
+              role="tablist"
+              aria-label="Response views"
+              className="flex gap-1 rounded-t-xl border border-b-0 border-border bg-surface px-3 pt-2"
+            >
+              {TABS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${option.id}`}
+                  aria-selected={tab === option.id}
+                  aria-controls={`panel-${option.id}`}
+                  onClick={() => setTab(option.id)}
+                  className={[
+                    'rounded-t-md border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
+                    tab === option.id
+                      ? 'tile-active border-transparent font-semibold text-text'
+                      : 'border-transparent text-muted hover:text-text',
+                  ].join(' ')}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div
+              role="tabpanel"
+              id={`panel-${tab}`}
+              aria-labelledby={`tab-${tab}`}
+              className="[&>*]:rounded-t-none"
+            >
+              {tab === 'queue' ? (
+                <ApprovalQueueTable
+                  items={items}
+                  filter={filter}
+                  onFilterChange={setFilter}
+                  onSelect={handleSelect}
+                />
+              ) : (
+                <PublishingHistoryTable
+                  items={items}
+                  filter={historyFilter}
+                  onFilterChange={setHistoryFilter}
+                  onSelect={handleSelect}
+                />
+              )}
+            </div>
           </div>
         </>
       )}

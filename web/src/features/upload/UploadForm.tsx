@@ -73,7 +73,7 @@ export function UploadForm({
   const canSubmit = Boolean(selectedFile) && !validationError && !isPending
 
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <h1 className="text-xl font-semibold tracking-tight text-text">
         Upload Reviews Workbook
       </h1>
@@ -82,14 +82,14 @@ export function UploadForm({
         file (up to 5 MB) to run the Review Sentiment &amp; Attribute Intelligence Agent.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-5 flex flex-1 flex-col gap-4">
         <label
           htmlFor="excel-upload-input"
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={[
-            'flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+            'flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
             'focus-within:ring-2 focus-within:ring-focus-ring focus-within:ring-offset-2 focus-within:ring-offset-surface',
             isPending ? 'cursor-not-allowed opacity-60' : '',
             isDragging
