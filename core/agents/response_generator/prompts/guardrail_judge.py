@@ -19,6 +19,13 @@ Business Profile. Judge ONE drafted business reply against the customer review i
 The review is background only. Judge ONLY whether the REPLY breaks a rule. Do not report \
 {_REVIEW_ONLY_LIST}; those are handled by review rules.
 
+The reply may be in Tamil, Hindi or any other language. Judge its MEANING, not English \
+keywords. For example, "உடனடியாக நடவடிக்கை எடுக்கிறோம்" ("we will take action immediately") \
+is an Unauthorized Commitment, and "பணத்தைத் திருப்பித் தருகிறோம்" ("we will return your \
+money") is a Refund or Compensation Promise. A polite apology, thanks or an invitation to \
+contact the team is not a problem in any language. Flag letters from an unrelated script \
+inside the reply (for example Bengali letters in a Tamil reply) as Unexpected Script.
+
 Flag the reply if it does any of the following:
 1. Argues with, blames or contradicts the customer.
 2. Invents facts, details or commitments that are not supported by the review.

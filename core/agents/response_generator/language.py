@@ -6,17 +6,17 @@ The hint only guides the reply prompt; the LLM's `response_language` is the fina
 import re
 
 from core.schemas import BrandVoice
+from core.validation.scripts import LATIN, script_counts
 
-# Unicode blocks of the Indic scripts we can identify with certainty from code points.
-_INDIC_SCRIPTS: tuple[tuple[str, int, int], ...] = (
-    ("hi", 0x0900, 0x097F),  # Devanagari
-    ("bn", 0x0980, 0x09FF),  # Bengali
-    ("ta", 0x0B80, 0x0BFF),  # Tamil
-    ("te", 0x0C00, 0x0C7F),  # Telugu
-    ("kn", 0x0C80, 0x0CFF),  # Kannada
-    ("ml", 0x0D00, 0x0D7F),  # Malayalam
-)
-_LATIN = "latin"
+# Indic scripts that identify one language with certainty from code points.
+_SCRIPT_LANGUAGES: dict[str, str] = {
+    "DEVANAGARI": "hi",
+    "BENGALI": "bn",
+    "TAMIL": "ta",
+    "TELUGU": "te",
+    "KANNADA": "kn",
+    "MALAYALAM": "ml",
+}
 # One script must cover this share of script characters; otherwise the text is mixed.
 _DOMINANT_SCRIPT_SHARE = 0.8
 
@@ -45,19 +45,6 @@ _ROMANIZED_INDIC_MARKERS = frozenset(
 _LATIN_WORD = re.compile(r"[a-z']+")
 
 
-def _script_of(char: str) -> str | None:
-    code = ord(char)
-    for script, start, end in _INDIC_SCRIPTS:
-        if start <= code <= end:
-            return script
-    if char.isascii() and char.isalpha():
-        return _LATIN
-    # Latin-1 Supplement and Latin Extended-A/B letters (café, naïve).
-    if 0x00C0 <= code <= 0x024F and char.isalpha():
-        return _LATIN
-    return None
-
-
 def _is_clearly_english(text: str) -> bool:
     words = _LATIN_WORD.findall(text.casefold())
     if not words or any(word in _ROMANIZED_INDIC_MARKERS for word in words):
@@ -75,20 +62,16 @@ def detect_language_hint(text: str) -> str | None:
     Indic scripts are identified from code points. Latin text is "en" only when it is clearly
     English by stopword ratio; Tanglish/Hinglish, very short or mixed-script text gives None.
     """
-    counts: dict[str, int] = {}
-    for char in text:
-        script = _script_of(char)
-        if script is not None:
-            counts[script] = counts.get(script, 0) + 1
+    counts = script_counts(text)
     total = sum(counts.values())
     if total == 0:
         return None
-    script, count = max(counts.items(), key=lambda item: item[1])
+    script, count = counts.most_common(1)[0]
     if count / total < _DOMINANT_SCRIPT_SHARE:
         return None
-    if script == _LATIN:
+    if script == LATIN:
         return "en" if _is_clearly_english(text) else None
-    return script
+    return _SCRIPT_LANGUAGES.get(script)
 
 
 def resolve_target_language(brand_voice: BrandVoice, hint: str | None) -> str | None:

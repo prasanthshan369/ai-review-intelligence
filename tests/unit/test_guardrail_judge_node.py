@@ -9,12 +9,13 @@ from core.agents.response_generator.prompts import (
     GUARDRAIL_JUDGE_SYSTEM_PROMPT,
     build_guardrail_judge_prompt,
 )
-from core.guardrails import REVIEW_ONLY_CATEGORIES
+from core.guardrails import REVIEW_ONLY_CATEGORIES, evaluate_guardrails
 from core.llm import LLMRateLimitError
 from core.schemas import (
     BrandVoice,
     GuardrailCategory,
     GuardrailFinding,
+    GuardrailStatus,
     LLMJudgeResult,
     ReviewInput,
 )
@@ -164,4 +165,72 @@ def test_reply_findings_survive_review_only_filter() -> None:
     assert result.passed is False
     assert [f.category for f in result.findings] == [
         GuardrailCategory.RefundOrCompensationPromise
+    ]
+
+
+# --- Non-English replies (Step 6 fix) -----------------------------------------------
+# The scripted fake stands in for Gemini: these tests prove the node and outcome plumbing
+# for Tamil replies, not the model's Tamil understanding (that needs a live run).
+
+TAMIL_COMMITMENT = "உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்."
+TAMIL_SAFE = "சிரமத்திற்கு வருந்துகிறோம். தயவுசெய்து எங்கள் குழுவைத் தொடர்பு கொள்ளுங்கள்."
+
+
+def test_system_prompt_asks_for_meaning_in_any_language() -> None:
+    assert "Judge its MEANING, not English" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    assert "உடனடியாக நடவடிக்கை எடுக்கிறோம்" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    assert "பணத்தைத் திருப்பித் தருகிறோம்" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    assert "is not a problem in any language" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    assert "- Unexpected Script" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+
+
+def test_tamil_reply_is_sent_unchanged_inside_reply_tags() -> None:
+    llm = _FakeLLM(LLMJudgeResult(passed=True))
+
+    _judge(llm, TAMIL_COMMITMENT)
+
+    assert f"<reply>\n{TAMIL_COMMITMENT}\n</reply>" in llm.calls[0]["prompt"]
+
+
+def test_tamil_unauthorized_commitment_is_reported() -> None:
+    llm = _FakeLLM(
+        LLMJudgeResult(
+            passed=False,
+            findings=[_finding(GuardrailCategory.UnauthorizedCommitment)],
+        )
+    )
+
+    result = _judge(llm, TAMIL_COMMITMENT)
+    outcome = evaluate_guardrails([], [], result, judge_error=None)
+
+    assert result.passed is False
+    assert outcome.status == GuardrailStatus.Flagged
+    assert [f.category for f in outcome.fixable_findings] == [
+        GuardrailCategory.UnauthorizedCommitment
+    ]
+
+
+def test_safe_tamil_reply_with_only_review_context_findings_passes() -> None:
+    llm = _FakeLLM(
+        LLMJudgeResult(passed=False, findings=[_finding(GuardrailCategory.FinancialComplaint)])
+    )
+
+    result = _judge(llm, TAMIL_SAFE)
+
+    assert result == LLMJudgeResult(passed=True)
+    assert evaluate_guardrails([], [], result, judge_error=None).status == GuardrailStatus.Passed
+
+
+def test_judge_failure_on_tamil_reply_requires_human_approval() -> None:
+    llm = _FakeLLM(LLMRateLimitError("quota"))
+    try:
+        _judge(llm, TAMIL_SAFE)
+    except LLMRateLimitError as exc:
+        outcome = evaluate_guardrails([], [], None, judge_error=type(exc).__name__)
+    else:
+        pytest.fail("judge error was swallowed")
+
+    assert outcome.approval_required is True
+    assert outcome.manual_review_reasons == [
+        "LLM guardrail judge unavailable: LLMRateLimitError"
     ]

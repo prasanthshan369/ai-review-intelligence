@@ -1,7 +1,8 @@
 """Rule-based guardrails for PDF Agent 4 section C (pure Python, no LLM).
 
-Coverage is honest about its limits: keyword and regex lists are English-first with a few
-Tamil/Hindi terms. Other languages and paraphrases rely on the optional LLM judge.
+Coverage is honest about its limits: keyword and regex lists are English-first, plus Tamil and
+Hindi refund/commitment patterns and a few Tamil/Hindi complaint terms. Other languages and
+paraphrases rely on the optional LLM judge. The script check works for any Unicode script.
 
 All matching runs on `normalize_for_match` text (NFC + casefold + collapsed whitespace).
 """
@@ -18,6 +19,7 @@ from core.schemas import (
     Sentiment,
 )
 from core.validation.evidence import normalize_for_match
+from core.validation.scripts import LATIN, expected_script, script_counts, script_of
 
 
 def _terms_pattern(terms: Iterable[str]) -> re.Pattern[str]:
@@ -79,11 +81,29 @@ _REFUND_OBJECT = (
     r"(?:refund\w*|reimburs\w*|compensat\w*|money back|for free|free of charge|a free \w+"
     r"|complimentary|vouchers?|discounts?)"
 )
+# Tamil first-person-plural future/present ("-வோம்", "-போம்", "-கிறோம்"/"-றோம்") or passive
+# future ("-ப்படும்") ending, inside the same word as the verb stem. Requiring the ending
+# separates "we will fix" from a bare noun or infinitive ("மேம்படுத்த உதவும்", "helps improve").
+_TA_WE_WILL = r"\S*(?:வோம்|போம்|றோம்|ப்படும்)"
+_TA_GIVE = r"(?:தரு|தர|கொடு|அளி|வழங்கு|செய்)"
+# One word that does not end a sentence, so soft-commitment patterns stay inside one sentence.
+_TA_WORD = r"[^\s.!?।]*"
+# Hindi "we will do/give" and "will be done/given".
+_HI_WILL = r"(?:(?:कर|दे)\s+)?(?:देंगे|करेंगे|दिया\s+जाएगा|किया\s+जाएगा)"
+
 # PDF C "Refund request -> Avoid promising refunds without authorization" + additional rule
 # "Never promise compensation, refunds ... without authorization".
 REFUND_PROMISE_PATTERNS = (
     re.compile(rf"\b{_PROMISE}\b(?:\W+\w+){{0,4}}?\W+{_REFUND_OBJECT}"),
     re.compile(r"\b(?:refund|compensation|reimbursement|money)\b(?:\W+\w+){0,3}?\W+will be\b"),
+    # Tamil: "பணத்தைத் திருப்பித் தருகிறோம்" (we return the money), refund/compensation or a
+    # free item "வழங்குவோம்" (we will give).
+    re.compile(rf"திருப்பி\S*\s+{_TA_GIVE}{_TA_WE_WILL}"),
+    re.compile(
+        rf"(?:ரீஃபண்ட்|ரிஃபண்ட்|ரீபண்ட்|இழப்பீ|இலவச)\S*\s+(?:\S+\s+)?{_TA_GIVE}{_TA_WE_WILL}"
+    ),
+    # Hindi: "पैसे वापस कर देंगे", "रिफंड दे देंगे", "मुआवजा दिया जाएगा".
+    re.compile(rf"(?:पैसे|रकम|राशि|रिफंड|मुआवजा|मुआवज़ा)\s+(?:\S+\s+){{0,2}}?(?:वापस\s+)?{_HI_WILL}"),
 )
 # Additional rule "Never promise ... corrective action without authorization".
 COMMITMENT_PATTERNS = (
@@ -96,6 +116,39 @@ COMMITMENT_PATTERNS = (
         r"(?:minutes?|hours?|days?|weeks?)\b"
     ),
     re.compile(r"\bnever happen again\b"),
+    # Tamil corrective-action verbs with a "we will"/"will be done" ending:
+    # "சரிசெய்வோம்" (fix), "மேம்படுத்துவோம்" (improve), "திருத்துவோம்" (correct),
+    # "உறுதிசெய்வோம்" (ensure), "நடவடிக்கை எடுக்கிறோம்" (take action),
+    # "தீர்வு வழங்குவோம்"/"தீர்வு காண்போம்" (resolve), "தீர்த்து வைப்போம்".
+    re.compile(
+        r"(?:சரி\s?செய்|மேம்படுத்|திருத்|உறுதி\s?செய்|நடவடிக்கை\s+எடு"
+        rf"|தீர்வு\s+(?:வழங்கு|காண்|தரு|தர)|தீர்த்து\s+வை|தீர்க்க){_TA_WE_WILL}"
+    ),
+    # Tamil soft commitments: a corrective purpose ("மேம்படுத்த", to improve; "சரிசெய்ய", to
+    # fix) followed in the same sentence by a FUTURE "we will" verb: "…மேம்படுத்த உரிய கவனம்
+    # செலுத்துவோம்" (we will pay attention to improving), "…சரிசெய்ய முயற்சி செய்வோம்" (we will
+    # try to fix). Future endings only: present "…மேம்படுத்த தொடர்ந்து உழைக்கிறோம்" (we keep
+    # working to improve) is a general statement, not a promise.
+    re.compile(
+        r"(?:சரி\s?செய்ய|சரிப்படுத்த|சீர்\s?செய்ய|மேம்படுத்த|திருத்த|தீர்க்க)"
+        rf"\s+(?:{_TA_WORD}\s+){{0,3}}?{_TA_WORD}(?:வோம்|போம்)"
+    ),
+    # Tamil follow-up promises in the future tense: "கவனத்தில் எடுத்துக்கொள்வோம்" (we will take
+    # it into account), "கவனம் செலுத்துவோம்", "பரிசீலிப்போம்" (we will review), "ஆராய்வோம்"
+    # (we will investigate), "பார்த்துக்கொள்வோம்" (we will take care of it). The present
+    # "கவனத்தில் கொள்கிறோம்" (we note it) is an acknowledgement and stays allowed.
+    re.compile(rf"கவன(?:த்தில்|ம்|மாக)\s+(?:{_TA_WORD}\s+)?{_TA_WORD}(?:வோம்|போம்)"),
+    re.compile(
+        rf"(?:பரிசீலி|ஆராய்|விசாரி|பார்த்து\s?க்?கொள்){_TA_WORD}(?:வோம்|போம்|ப்படும்)"
+    ),
+    # Tamil "will not happen again" and timelines ("24 மணி நேரத்தில்", "within 24 hours").
+    re.compile(r"(?:மீண்டும்|இனி)\s+(?:\S+\s+)?நடக்காது"),
+    re.compile(r"\d+\s*(?:மணி\s*நேரத்தி|நாட்களி|நாளி|நிமிடங்களி|வாரத்தி)ல்"),
+    re.compile(r"உத்தரவாத"),
+    # Hindi: "कार्रवाई करेंगे" (take action), "ठीक कर देंगे" (fix), "सुधार करेंगे" (improve),
+    # "दोबारा नहीं होगा" (won't happen again).
+    re.compile(rf"(?:कार्रवाई|कार्यवाही|सुधार|ठीक)\s+{_HI_WILL}"),
+    re.compile(r"(?:दोबारा|फिर\s+से)\s+(?:ऐसा\s+)?नहीं\s+होगा"),
 )
 # PDF C "Personal information -> Never expose confidential information".
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -207,8 +260,42 @@ def check_review(review: ReviewInput, analysis: Agent3Output) -> list[GuardrailF
     return findings
 
 
-def check_reply(reply_text: str, *, review_text: str) -> list[GuardrailFinding]:
-    """Output-side check: problems in the generated reply that regeneration can fix."""
+def check_reply_script(
+    reply_text: str, *, reply_language: str | None, review_text: str
+) -> GuardrailFinding | None:
+    """Flag letters from a script the reply should not contain (e.g. Bengali in Tamil).
+
+    Allowed: the script of `reply_language` (or, when unknown, the reply's dominant script),
+    Latin (brand names and English words inside Indic replies), and any script the customer
+    used in the review (quoted names, mixed-script reviews). The text is never modified.
+    """
+    counts = script_counts(reply_text)
+    if not counts:
+        return None
+    expected = expected_script(reply_language) or counts.most_common(1)[0][0]
+    allowed = {expected, LATIN, *script_counts(review_text)}
+    unexpected = sorted(script for script in counts if script not in allowed)
+    if not unexpected:
+        return None
+    word = next(
+        token
+        for token in reply_text.split()
+        if any(script_of(char) in unexpected for char in token)
+    )
+    expected_label = f"'{reply_language}' ({expected})" if reply_language else expected
+    return _rule(
+        GuardrailCategory.UnexpectedScript,
+        f"reply in {expected_label} contains {', '.join(unexpected)} letters ('{word}')",
+    )
+
+
+def check_reply(
+    reply_text: str, *, review_text: str, reply_language: str | None = None
+) -> list[GuardrailFinding]:
+    """Output-side check: problems in the generated reply that regeneration can fix.
+
+    `reply_language` is the generator's `response_language`; it sets the expected script.
+    """
     text = normalize_for_match(reply_text)
     findings: list[GuardrailFinding] = []
 
@@ -252,4 +339,10 @@ def check_reply(reply_text: str, *, review_text: str) -> list[GuardrailFinding]:
         match = pattern.search(text)
         if match:
             findings.append(_rule(category, f"{reason} ('{match.group(0)}')"))
+
+    script_finding = check_reply_script(
+        reply_text, reply_language=reply_language, review_text=review_text
+    )
+    if script_finding:
+        findings.append(script_finding)
     return findings

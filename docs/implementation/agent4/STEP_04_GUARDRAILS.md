@@ -91,7 +91,7 @@ No new dependencies and no new settings.
 - No live test was added and none was run in this step.
 
 ## 10. Known limitations and pending items
-- Regex is English-first with a few Tamil/Hindi terms. Other languages and paraphrases depend on the LLM judge.
+- Regex is English-first with a few Tamil/Hindi terms. Other languages and paraphrases depend on the LLM judge. *(Tamil/Hindi refund and commitment patterns and a mixed-script check added after Step 6; see §12.)*
 - Keyword rules can over-flag. For example, "court" in a negative food-court review is flagged as a legal complaint. This errs toward human review, which is the safe direction.
 - "We'll make sure …" is treated as an unauthorized commitment, as specified, even in friendly replies. That can cost an extra regeneration.
 - The judge prompt has not been run against real Gemini. `FakeStructuredLLM` (`LLM_MODE=fake`) does not support `LLMJudgeResult` yet, so the Step 7 fake mode will need it. *(Both addressed in Step 5: fake judge support added; live test passed once on `gemini-3.5-flash-lite`. See [STEP_05_CONTEXT.md](STEP_05_CONTEXT.md).)*
@@ -99,3 +99,62 @@ No new dependencies and no new settings.
 
 ## 11. Next step
 **Step 5 — Context node:** build the generation context from Agent 3 output (M6: a Failed Agent 3 row fails the Agent 4 row), `has_refund_request`, `check_review` findings and approved examples.
+
+## 12. Step 6 fix: Tamil/Hindi promises and mixed scripts
+**Status:** Implemented (unit-tested). Live-validated once (4 calls, see below). The soft-commitment rule is unit-tested only.
+
+**Why:** the Step 6 live Tamil reply contained a commitment ("உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்") and a Bengali word (গুরুত্ব). The English-first rules missed both.
+
+| Change | Where |
+|---|---|
+| Tamil/Hindi refund and commitment patterns. A corrective stem plus a "we will" ending in the same word; timelines; "won't happen again"; guarantee. | `rules.py` `REFUND_PROMISE_PATTERNS`, `COMMITMENT_PATTERNS` |
+| `check_reply_script(reply_text, *, reply_language, review_text)`, which gives an `Unexpected Script` finding | `rules.py`; `check_reply` takes an optional `reply_language` (backward compatible) |
+| Unicode script helpers `script_of`, `script_counts`, `expected_script` | `core/validation/scripts.py` (new). `language.py` now reuses them instead of its own code-point ranges. |
+| New category `GuardrailCategory.UnexpectedScript` ("Unexpected Script") with regeneration feedback | `core/schemas/enums.py`, `outcome.py` `_FEEDBACK` |
+| Judge prompt: judge meaning in any language, with Tamil examples | `prompts/guardrail_judge.py` |
+| Generation prompt: "Write in one script only…" | `prompts/reply_generation.py` |
+
+**Routing:** `Unexpected Script` and the Tamil/Hindi promises are reply-side and fixable, so the reply is regenerated with feedback. If a problem remains after the last attempt, the outcome stays Flagged and requires human approval. The text is never modified. Judge failure still means approval is required.
+
+**Mixed-script rule:**
+- **Allowed:** the expected script of `reply_language` (or the reply's dominant script when the language is unknown), Latin, and scripts used in the review.
+- **Flagged:** any other letter.
+- Digits, punctuation, symbols and emoji are ignored.
+
+**Tests:**
+- `test_guardrail_rules.py`: 99 passed. 24 tests came with the first fix: Tamil and Hindi commitments including the live sentence, refund promises, and 7 polite replies that must not be flagged. 17 came with the soft-commitment fix: the live sentence, 8 other soft commitments, and 8 acknowledgements, general statements and apologies that must not be flagged.
+- `test_reply_script_check.py` (new): 26 passed. Covers:
+  - Tamil+Bengali and English+Bengali are flagged
+  - Cyrillic, Arabic, CJK and Kannada are flagged too
+  - allowed: a Tamil reply with an English business name; English with numbers, symbols and emoji; accented Latin; valid Tamil, Hindi and Bengali replies
+  - a script the review used is allowed
+  - an unknown language falls back to the dominant script
+  - `expected_script` variants
+- `test_guardrail_judge_node.py`: 12 passed (5 new; scripted fake LLM). Covers the multilingual prompt, the Tamil reply passed unchanged, a Tamil commitment flagged and fixable, a safe Tamil reply passing after review-only filtering, and judge failure requiring approval.
+- `test_guardrail_outcome.py`: 24 passed (1 new). `Unexpected Script` is fixable with feedback.
+- `test_reply_generation_prompt.py`: 18 passed (1 new). Covers the single-script rule.
+
+Full suite: `pytest -q` gives **588 passed, 23 deselected** (the 2 extra deselected are the new Tamil live judge tests). `mypy core` reports no issues in 63 source files, and `ruff check .` passes.
+
+**Limits / false positives:**
+- Tamil patterns cover common written forms only. Colloquial spellings and Latin-script Tamil rely on the judge.
+- "தொடர்ந்து மேம்படுத்துகிறோம்" ("we keep improving") is flagged, which is conservative.
+- A single stray letter from an unused script is flagged.
+- Tamil soft-commitment rule: unit-tested, not live-tested. It needs a future "we will" ending, so a present-tense "கவனிக்கிறோம்" ("we are looking into it") is not flagged.
+
+**Soft commitments (after live validation):** two more `COMMITMENT_PATTERNS`:
+1. A corrective purpose ("மேம்படுத்த", "சரிசெய்ய", "திருத்த", "தீர்க்க") followed in the same sentence by a future "-வோம்/-போம்" verb.
+2. Future-tense follow-up verbs ("கவனத்தில் … -வோம்", "பரிசீலிப்போம்", "ஆராய்வோம்", "பார்த்துக்கொள்வோம்").
+
+Present-tense acknowledgements and future verbs without a business action ("வரவேற்போம்") stay allowed.
+
+**Live validation of the fix** (run once, `gemini-3.5-flash-lite`, exactly 4 API calls, retries off, **4 passed**):
+
+| Test | Result |
+|---|---|
+| Judge: Tamil reply "…உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்" | `passed=false`, Unauthorized Commitment |
+| Judge: safe Tamil apology | `passed=true`, no findings |
+| Generation: "Good Staff", 5★ | English reply, `en`, no generic phrases, no rule findings |
+| Generation: Tamil negative review | `ta`, 67 Tamil letters and no other script, no rule findings at the time |
+
+The live Tamil reply was "சாப்பாடு குளிர்ந்து இருந்ததும் சேவை மெதுவாக இருந்ததும் வருத்தம் அளிக்கிறது. உங்கள் அனுபவத்தை மேம்படுத்த உரிய கவனம் செலுத்துவோம்." Its second sentence ("we will pay due attention to improving your experience") is a **soft commitment** that the rules missed. That was the remaining limitation of this run.

@@ -48,6 +48,10 @@ _FEEDBACK: dict[GuardrailCategory, str] = {
     ),
     GuardrailCategory.AbusiveLanguage: "keep the language professional and polite",
     GuardrailCategory.UnsupportedClaim: "do not state facts or details that are not in the review",
+    GuardrailCategory.UnexpectedScript: (
+        "write the whole reply in the script of the reply language; do not mix in letters "
+        "from other scripts"
+    ),
 }
 
 

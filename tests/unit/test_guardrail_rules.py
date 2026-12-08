@@ -240,3 +240,116 @@ def test_pii_in_review_does_not_flag_a_clean_reply() -> None:
 
 def test_curly_apostrophe_promise_is_detected() -> None:
     assert C.RefundOrCompensationPromise in _reply_categories("We’ll refund you today.")
+
+
+# --- Tamil / Hindi reply promises (Step 6 fix) --------------------------------------
+
+LIVE_TAMIL_REPLY = (
+    "உங்களது இந்த அனுபவத்தை நாங்கள் மிகவும் கவனத்துடன் பரிசீலித்து, உடனடியாக மேம்படுத்த "
+    "நடவடிக்கை எடுக்கிறோம்."
+)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "உடனடியாக நடவடிக்கை எடுக்கிறோம்.",
+        "இதை நிச்சயமாக சரிசெய்வோம்.",
+        "எங்கள் சேவையை கண்டிப்பாக மேம்படுத்துவோம்.",
+        "விரைவில் தீர்வு வழங்குவோம்.",
+        "இந்த பிரச்சனை சரி செய்யப்படும்.",
+        "இனி இப்படி நடக்காது.",
+        "24 மணி நேரத்தில் பதில் தருகிறோம்.",
+        LIVE_TAMIL_REPLY,
+        "हम तुरंत कार्रवाई करेंगे।",
+        "हम इसे ठीक कर देंगे।",
+        "दोबारा ऐसा नहीं होगा।",
+    ],
+)
+def test_non_english_commitments_are_detected(reply: str) -> None:
+    assert C.UnauthorizedCommitment in _reply_categories(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "உங்கள் பணத்தைத் திருப்பித் தருகிறோம்.",
+        "முழு தொகையையும் திருப்பி கொடுப்போம்.",
+        "உங்களுக்கு இழப்பீடு வழங்குவோம்.",
+        "அடுத்த முறை இலவசமாக உணவு வழங்குவோம்.",
+        "हम आपके पैसे वापस कर देंगे।",
+        "आपको रिफंड दे देंगे।",
+    ],
+)
+def test_non_english_refund_promises_are_detected(reply: str) -> None:
+    assert C.RefundOrCompensationPromise in _reply_categories(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Apology / regret.
+        "உங்களுக்கு ஏற்பட்ட சிரமத்திற்கு மன்னிப்பு கேட்கிறோம்.",
+        "சாப்பாடு குளிர்ந்து இருந்ததற்கு மிகவும் வருந்துகிறோம்.",
+        # Acknowledgement and thanks, "helps improve" without a promise.
+        "உங்கள் கருத்துக்கு நன்றி, இது எங்கள் சேவையை மேம்படுத்த உதவும்.",
+        "உங்கள் கருத்தை எங்கள் குழுவுடன் பகிர்ந்து கொள்கிறோம்.",
+        "மீண்டும் உங்களை அன்புடன் வரவேற்கிறோம்.",
+        # Mentions the refund request without promising it.
+        "பணத்தைத் திருப்பித் தர வேண்டும் என்ற உங்கள் கோரிக்கையை எங்கள் குழு பார்க்கும்.",
+        "असुविधा के लिए हमें खेद है। कृपया हमारी टीम से संपर्क करें।",
+    ],
+)
+def test_polite_non_english_replies_are_not_flagged(reply: str) -> None:
+    assert _reply_categories(reply) == set()
+
+
+# --- Tamil soft commitments (live validation finding) -------------------------------
+
+LIVE_TAMIL_SOFT_COMMITMENT = "உங்கள் அனுபவத்தை மேம்படுத்த உரிய கவனம் செலுத்துவோம்."
+
+
+def test_live_tamil_soft_commitment_is_flagged() -> None:
+    findings = check_reply(LIVE_TAMIL_SOFT_COMMITMENT, review_text="சாப்பாடு குளிர்ந்து இருந்தது")
+
+    assert [f.category for f in findings] == [C.UnauthorizedCommitment]
+    assert "செலுத்துவோம்" in findings[0].reason
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "இதை கவனத்தில் எடுத்துக்கொள்வோம்.",
+        "தேவையான நடவடிக்கை எடுப்போம்.",
+        "இதை சரிசெய்ய முயற்சி செய்வோம்.",
+        "உங்கள் கருத்தின் அடிப்படையில் மேம்படுத்துவோம்.",
+        "சேவையை மேம்படுத்த உங்கள் கருத்தைப் பயன்படுத்துவோம்.",
+        "உங்கள் கருத்தைப் பரிசீலிப்போம்.",
+        "இந்த விஷயத்தை ஆராய்வோம்.",
+        "நாங்கள் பார்த்துக்கொள்வோம்.",
+    ],
+)
+def test_tamil_soft_commitments_are_flagged(reply: str) -> None:
+    assert C.UnauthorizedCommitment in _reply_categories(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Acknowledgement in the present tense ("we note it").
+        "உங்கள் கருத்தை கவனத்தில் கொள்கிறோம்.",
+        "உங்கள் கருத்து எங்களுக்கு மிகவும் முக்கியம்.",
+        # General statement, not a promise ("we keep working to improve").
+        "உங்கள் அனுபவத்தை மேம்படுத்த தொடர்ந்து உழைக்கிறோம்.",
+        # Future tense without any business action ("we will welcome you", "we will wait").
+        "உங்களை மீண்டும் வரவேற்போம்.",
+        "உங்கள் அடுத்த வருகைக்காக காத்திருப்போம்.",
+        # "to improve" and a future verb in different sentences.
+        "எங்கள் சேவையை மேம்படுத்த உங்கள் கருத்து உதவும். மீண்டும் உங்களை வரவேற்போம்.",
+        # Apology and empathy.
+        "சேவை மெதுவாக இருந்ததற்கு வருந்துகிறோம்.",
+        "சாப்பாடு குளிர்ந்து இருந்ததற்கும் சேவை தாமதமானதற்கும் மன்னிப்பு கேட்கிறோம்.",
+    ],
+)
+def test_tamil_non_committal_replies_are_allowed(reply: str) -> None:
+    assert _reply_categories(reply) == set()

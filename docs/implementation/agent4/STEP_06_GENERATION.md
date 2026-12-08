@@ -75,10 +75,17 @@ core/llm/fake_client.py         GeneratedReply mock
 - `ruff check .`: all checks passed
 
 ## 9. Known limitations and pending items
-- **Live Tamil reply:** correct language (`ta`), but it contained one Bengali-script word and the commitment "we will take immediate action to improve". The English-first regex misses Tamil commitments, so the Step 7 loop must run the LLM judge. A script-consistency check is a candidate guard for Step 7.
+- **Live Tamil reply:** correct language (`ta`), but it contained one Bengali-script word and the commitment "we will take immediate action to improve". **Fixed after Step 6:**
+  - Tamil/Hindi promise patterns in `rules.py`
+  - `check_reply_script`, which gives the new `Unexpected Script` category (fixable, so the reply is regenerated)
+  - a single-script rule in the LANGUAGE prompt section
+  - a multilingual instruction in the judge prompt
+
+  Step 7 must call `check_reply(..., reply_language=reply.response_language)`. See [STEP_04_GUARDRAILS.md §12](STEP_04_GUARDRAILS.md#12-step-6-fix-tamilhindi-promises-and-mixed-scripts).
+- **Live validation of the fix:** run once on `gemini-3.5-flash-lite`, exactly 4 API calls (2 judge, 2 generation), retries off, **4 passed**. The new Tamil reply was `ta` with Tamil script only, but it ended with the soft commitment "உங்கள் அனுபவத்தை மேம்படுத்த உரிய கவனம் செலுத்துவோம்" ("we will pay due attention to improving your experience"). A soft-commitment rule now flags it. That rule is unit-tested, not live-tested.
 - `contextual_relevance` is the model's own self-assessment (1.0 in both live runs), not a measured score.
 - The fake generator is English only and not semantic.
-- The judge fix has not been re-run live.
+- The judge's review-only filter was exercised live: the safe Tamil apology passed with no Legal/Medical/Financial finding. The default `gemini-3.8-flash` is still `Not live-tested`.
 - Not done yet: the attempt loop, uniqueness/guardrail wiring, combining the model's approval flag with `decide_approval`, and batch embedding (Step 7).
 
 ## 10. Next step

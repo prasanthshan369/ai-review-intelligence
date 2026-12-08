@@ -55,3 +55,5 @@ class GuardrailCategory(StrEnum):
     UnsupportedClaim = "Unsupported Claim"
     MisleadingPromotion = "Misleading Promotion"
     InternalProcess = "Internal Process"
+    # Reply quality check: letters from a script the reply language does not use.
+    UnexpectedScript = "Unexpected Script"

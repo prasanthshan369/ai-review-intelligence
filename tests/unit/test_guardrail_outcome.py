@@ -203,3 +203,14 @@ def test_brand_override_of_auto_approve(brand_flag: bool | None, default: bool, 
         auto,
         [],
     )
+
+
+def test_unexpected_script_is_fixable_with_feedback() -> None:
+    finding = _rule(C.UnexpectedScript, "reply in 'ta' (TAMIL) contains BENGALI letters")
+    outcome = evaluate_guardrails([], [finding], LLMJudgeResult(passed=True), judge_error=None)
+
+    assert outcome.fixable_findings == [finding]
+    assert build_guardrail_feedback([finding]) == (
+        "Write the whole reply in the script of the reply language; do not mix in letters "
+        "from other scripts."
+    )

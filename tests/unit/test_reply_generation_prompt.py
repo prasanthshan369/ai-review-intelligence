@@ -215,3 +215,9 @@ def test_only_reviewer_first_name_is_included() -> None:
     assert "Raman" not in prompt
     assert "2026-12-01" not in prompt
     assert "Reviewer" not in build_generation_prompt(_context())
+
+
+def test_language_section_asks_for_a_single_script() -> None:
+    for context in (_context(), _context(target_language=None)):
+        language = build_generation_prompt(context).split("LANGUAGE:", 1)[1].split("\n\n", 1)[0]
+        assert "Write in one script only" in language

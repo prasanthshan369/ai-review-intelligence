@@ -78,7 +78,7 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | `core/agents/response_generator/feedback.py` | Agent 4 combined regeneration feedback (uniqueness + guardrails) |
 | `core/agents/response_generator/language.py` | Agent 4 advisory reply-language hint (Unicode script + English stopwords) |
 | `core/guardrails/` | Agent 4 guardrail rules (pure regex/keywords) and outcome/approval decisions |
-| `core/validation/` | Pure checks (evidence) |
+| `core/validation/` | Pure checks (evidence, Unicode scripts) |
 | `core/aggregation/` | Pure batch calculations |
 | `core/excel/` | Excel read/write |
 | `api/` | FastAPI + DB (later steps) |

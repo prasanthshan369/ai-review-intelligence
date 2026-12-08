@@ -139,10 +139,18 @@ def _history_section(context: ResponseContext) -> list[str]:
     ]
 
 
+_SINGLE_SCRIPT_RULE = (
+    "Write in one script only; never mix in letters from other scripts (brand and business "
+    "names may stay as written)."
+)
+
+
 def _language_section(context: ResponseContext) -> list[str]:
     if context.target_language:
-        return ["LANGUAGE:", f"Reply in this language: {context.target_language}"]
-    return ["LANGUAGE:", "Reply in the same language and script as the review."]
+        target = f"Reply in this language: {context.target_language}"
+    else:
+        target = "Reply in the same language and script as the review."
+    return ["LANGUAGE:", target, _SINGLE_SCRIPT_RULE]
 
 
 def _rules_section(context: ResponseContext) -> list[str]:

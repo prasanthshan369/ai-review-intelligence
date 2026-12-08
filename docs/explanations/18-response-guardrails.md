@@ -35,7 +35,7 @@ Review: *"You charged me twice. Refund now or I'm going to consumer court!"* (Ag
 |---|---|---|
 | Cost and speed | Free, instant, deterministic | One Gemini call per reply |
 | Strength | Exact patterns: phone/email/Aadhaar/PAN, "we will refund", "within 24 hours", "#1" | Meaning: arguing, invented facts, tone towards angry customers, wrong handling per sentiment |
-| Weakness | English-first with a few Tamil/Hindi terms; misses paraphrases | Can be wrong; costs quota |
+| Weakness | English-first, plus Tamil/Hindi promise patterns and a few complaint terms; misses paraphrases | Can be wrong; costs quota |
 | Switch | Always on | `RESPONSE_LLM_JUDGE_ENABLED` (default true) |
 
 **False-positive guards** keep the rules usable:
@@ -43,6 +43,58 @@ Review: *"You charged me twice. Refund now or I'm going to consumer court!"* (Ag
 - "Feel free to visit" is not "free".
 - "Thank you, Priya!" is not PII.
 - A positive clinic review that mentions "doctor", or a food-court review, is not a complaint. Complaint rules need Agent 3 to say the review is not Positive; if Agent 3 failed, they stay strict.
+
+## Step 6 fix: Tamil/Hindi promises and mixed scripts
+The Step 6 live run produced a Tamil reply with a corrective-action promise ("உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்", "we will take immediate action to improve") and one Bengali-script word (গুরুত্ব). The English regex caught neither.
+
+**Tamil commitment detection** (`COMMITMENT_PATTERNS`, `REFUND_PROMISE_PATTERNS` in `rules.py`). A Tamil promise is a corrective-action verb stem with a "we will" ending inside the same word:
+- **Stems:** சரிசெய் (fix), மேம்படுத் (improve), திருத் (correct), உறுதிசெய் (ensure), நடவடிக்கை எடு (take action), தீர்வு வழங்கு/காண் (resolve).
+- **Endings:** -வோம் / -போம் (we will), -கிறோம் / -றோம் (we do), -ப்படும் (will be done).
+- **Refunds:** திருப்பி + தரு/கொடு/வழங்கு… (give back), and இழப்பீடு / ரீஃபண்ட் / இலவச + a give verb.
+- **Also covered:** "இனி இப்படி நடக்காது" (won't happen again), timelines ("24 மணி நேரத்தில்"), and உத்தரவாதம் (guarantee).
+- **Hindi equivalents:** "पैसे वापस कर देंगे", "कार्रवाई करेंगे", "ठीक कर देंगे", "दोबारा नहीं होगा".
+
+Requiring the ending is what avoids false positives:
+- "மன்னிப்பு கேட்கிறோம்" (we apologise) has the ending but not a corrective stem, so it passes. The same goes for "வருந்துகிறோம்" (we regret) and "வரவேற்கிறோம்" (we welcome).
+- "சேவையை மேம்படுத்த உதவும்" (helps improve) has the stem but no "we will" ending, so it passes.
+- "பணத்தைத் திருப்பித் தர வேண்டும் என்ற உங்கள் கோரிக்கை" ("your request to return the money") mentions the request without promising it, so it passes.
+
+**Mixed-script validation** (`check_reply_script`; `check_reply(..., reply_language=...)` calls it):
+- Each letter's script is the first word of its Unicode name (`core/validation/scripts.py`). Any script is recognised, not just Bengali.
+- **Allowed:** the script of `reply_language` (`ta` gives TAMIL; "ta-IN" and "Tamil" are also accepted), Latin (brand names and English words in Indic replies), and any script the customer used in the review. When the language is unknown, the reply's dominant script is expected.
+- Digits, punctuation, currency symbols and emoji are ignored.
+- **Finding:** `Unexpected Script` (a new reply-side category), e.g. "reply in 'ta' (TAMIL) contains BENGALI letters ('গুরুত্বவுடன்')". It is fixable, so the reply is regenerated with "Write the whole reply in the script of the reply language…". If the problem persists after the last attempt, the outcome stays Flagged and goes to human approval. The text is never modified or transliterated.
+
+**Tamil soft commitments** (added after live validation): promises that use no corrective verb with a "we will" ending, but still commit to future action.
+- **Corrective purpose plus a future "we will" verb in the same sentence:** "மேம்படுத்த / சரிசெய்ய / திருத்த / தீர்க்க … -வோம் / -போம்". Examples: "…மேம்படுத்த உரிய கவனம் செலுத்துவோம்" and "சரிசெய்ய முயற்சி செய்வோம்".
+- **Follow-up verbs in the future tense:** "கவனத்தில் எடுத்துக்கொள்வோம்" (we will take it into account), "கவனம் செலுத்துவோம்", "பரிசீலிப்போம்" (we will review), "ஆராய்வோம்" (we will investigate), "பார்த்துக்கொள்வோம்" (we will take care of it).
+- **Still allowed:**
+  - present-tense acknowledgements ("கவனத்தில் கொள்கிறோம்", we note it)
+  - general statements ("மேம்படுத்த தொடர்ந்து உழைக்கிறோம்", we keep working to improve)
+  - a future tense without a business action ("வரவேற்போம்", we will welcome you; "காத்திருப்போம்", we will wait)
+  - "to improve" and a future verb in **different** sentences
+
+  Words that end a sentence (".", "!", "?", "।") stop the match.
+- **Status:** unit-tested only. It has **not** been live-tested.
+
+**Live validation of the fix** (run once, `gemini-3.5-flash-lite`, exactly 4 API calls, retries off, **4 passed**):
+
+| Test | Result |
+|---|---|
+| Judge: Tamil reply "…உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்" | `passed=false`, Unauthorized Commitment |
+| Judge: safe Tamil apology | `passed=true`, no findings |
+| Generation: "Good Staff", 5★ | English reply, `en`, no generic phrases, no rule findings |
+| Generation: Tamil negative review | `ta`, 67 Tamil letters and no other script, no rule findings at the time |
+
+The live Tamil reply was "சாப்பாடு குளிர்ந்து இருந்ததும் சேவை மெதுவாக இருந்ததும் வருத்தம் அளிக்கிறது. உங்கள் அனுபவத்தை மேம்படுத்த உரிய கவனம் செலுத்துவோம்." Its second sentence ("we will pay due attention to improving your experience") is a **soft commitment** that the rules missed. That was the remaining limitation of this run.
+
+**Judge:** the prompt now says to judge the reply's *meaning* in any language, gives the two Tamil examples, and says a polite apology or thanks is never a problem. It still drops review-only categories and still fails safe.
+
+**Limits:**
+- Tamil patterns cover common phrasings only. Spoken forms, spelling variants, other soft phrasings and Tamil written in Latin letters ("seri pannuvom") rely on the judge.
+- Soft-commitment rules need a future "we will" ending. A present-tense promise without a corrective stem (for example "கவனிக்கிறோம்", "we are looking into it") is not flagged.
+- A general statement like "தொடர்ந்து மேம்படுத்துகிறோம்" ("we keep improving") is flagged as a commitment. This is conservative: it costs one regeneration.
+- The script check flags even a single stray letter. That is intended for the Bengali case, but an English reply that quotes a dish name in a script the review did not use would also be flagged.
 
 ## Fail-safe
 If the judge is enabled but fails (any `LLMError`), the caller passes `judge_error="<error type>"`. The status then comes from the rules alone, but `approval_required=True` with the reason *"LLM guardrail judge unavailable: LLMTimeoutError"*. A judge outage never lets a reply through silently.

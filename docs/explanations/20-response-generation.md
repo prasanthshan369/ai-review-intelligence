@@ -54,7 +54,22 @@ Sensitive reviews still go to human approval through `check_review` and `decide_
 | "Good Staff", 5★ | "We are glad to know that you had a good experience with our staff at ABC Cafe - Anna Nagar. We look forward to welcoming you back soon!" (`en`, no generic phrases) |
 | "சாப்பாடு குளிர்ந்து இருந்தது, சேவை மெதுவாக இருந்தது", 2★ | A Tamil apology (`ta`). It also contained **one Bengali-script word** (গুরুত্ব) and the commitment "உடனடியாக மேம்படுத்த நடவடிக்கை எடுக்கிறோம்" ("we will take immediate action to improve") |
 
-The Tamil commitment is exactly what the English-first regex can't see. The Step 7 loop must run the LLM judge on non-English replies. A script-consistency check is a candidate guard for Step 7.
+The Tamil commitment is exactly what the English-first regex couldn't see.
+
+**Fixed after Step 6** (details in [18-response-guardrails.md](18-response-guardrails.md#step-6-fix-tamilhindi-promises-and-mixed-scripts)):
+- The rules now detect Tamil/Hindi refund and commitment phrasings. The live reply above is flagged as Unauthorized Commitment.
+- `check_reply(..., reply_language=reply.response_language)` flags letters from an unexpected script as `Unexpected Script`, a fixable finding that triggers regeneration.
+- The LANGUAGE section of the prompt now also says "Write in one script only…".
+- The judge prompt asks for the meaning in any language.
+
+Step 7 must pass `reply.response_language` into `check_reply`.
+
+**Live validation** (run once, `gemini-3.5-flash-lite`, exactly 4 API calls, all 4 passed):
+- The judge flagged the Tamil commitment and passed a safe Tamil apology.
+- The English "Good Staff" reply was clean.
+- The Tamil reply was `ta` with Tamil script only: "சாப்பாடு குளிர்ந்து இருந்ததும் சேவை மெதுவாக இருந்ததும் வருத்தம் அளிக்கிறது. உங்கள் அனுபவத்தை மேம்படுத்த உரிய கவனம் செலுத்துவோம்."
+
+That second sentence ("we will pay due attention to improving your experience") was a soft commitment the rules missed. A soft-commitment rule was then added: corrective purpose plus a future "we will" verb, and follow-up verbs such as பரிசீலிப்போம். It now flags this sentence. That rule is **unit-tested only, not live-tested**.
 
 ## Interview line
 "Generation is one structured LLM call whose prompt maps one-to-one onto the PDF §D inputs, with the §C rules applied conditionally: the refund rule only when the customer asked for a refund. Retries aren't random. They carry precise feedback from the uniqueness engine and the guardrails, and the node rejects a retry that just repeats the old draft."
