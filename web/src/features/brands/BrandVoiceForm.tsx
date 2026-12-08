@@ -59,13 +59,11 @@ function BrandVoiceFields({
     (initialVoice?.avoid_phrases ?? []).join(', '),
   )
   const [validationError, setValidationError] = useState<string | null>(null)
-  const [savedNotice, setSavedNotice] = useState(false)
 
   const saveMutation = useSaveBrandVoice()
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSavedNotice(false)
 
     const cleanTone = tone.trim()
     if (!cleanTone) {
@@ -85,24 +83,17 @@ function BrandVoiceFields({
     }
 
     setValidationError(null)
-    saveMutation.mutate(
-      {
-        brand_name: brandName,
-        tone: cleanTone,
-        communication_guidelines: guidelines.trim() || null,
-        response_templates: splitLines(templates),
-        preferred_vocabulary: splitCommaList(vocabulary),
-        avoid_phrases: splitCommaList(avoidPhrases),
-        preferred_language: preferredLanguage.trim() || null,
-        similarity_threshold: parsedThreshold,
-        auto_approve_positive: autoApprovePositive,
-      },
-      {
-        onSuccess: () => {
-          setSavedNotice(true)
-        },
-      },
-    )
+    saveMutation.mutate({
+      brand_name: brandName,
+      tone: cleanTone,
+      communication_guidelines: guidelines.trim() || null,
+      response_templates: splitLines(templates),
+      preferred_vocabulary: splitCommaList(vocabulary),
+      avoid_phrases: splitCommaList(avoidPhrases),
+      preferred_language: preferredLanguage.trim() || null,
+      similarity_threshold: parsedThreshold,
+      auto_approve_positive: autoApprovePositive,
+    })
   }
 
   return (
@@ -135,7 +126,6 @@ function BrandVoiceFields({
               value={tone}
               onChange={(event) => {
                 setTone(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="e.g. warm and professional"
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -153,7 +143,6 @@ function BrandVoiceFields({
               value={preferredLanguage}
               onChange={(event) => {
                 setPreferredLanguage(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="Auto-match review language"
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -173,7 +162,6 @@ function BrandVoiceFields({
               value={similarityThreshold}
               onChange={(event) => {
                 setSimilarityThreshold(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="Default (0.85)"
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -192,7 +180,6 @@ function BrandVoiceFields({
               value={guidelines}
               onChange={(event) => {
                 setGuidelines(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="e.g. Mention the specific dish or staff member praised; keep replies under 3 sentences."
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -209,7 +196,6 @@ function BrandVoiceFields({
               value={templates}
               onChange={(event) => {
                 setTemplates(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="We appreciate you highlighting our team's care..."
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -228,7 +214,6 @@ function BrandVoiceFields({
               value={vocabulary}
               onChange={(event) => {
                 setVocabulary(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="e.g. guest, hospitality, craft"
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -245,7 +230,6 @@ function BrandVoiceFields({
               value={avoidPhrases}
               onChange={(event) => {
                 setAvoidPhrases(event.target.value)
-                setSavedNotice(false)
               }}
               placeholder="e.g. Thank you for your valuable feedback"
               className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -259,7 +243,6 @@ function BrandVoiceFields({
             checked={autoApprovePositive}
             onChange={(event) => {
               setAutoApprovePositive(event.target.checked)
-              setSavedNotice(false)
             }}
             className="h-4 w-4 rounded border-border accent-brand"
           />
@@ -279,7 +262,7 @@ function BrandVoiceFields({
           <ErrorMessage error={saveMutation.error} title="Unable to save brand voice" />
         ) : null}
 
-        {savedNotice ? (
+        {saveMutation.isSuccess ? (
           <p role="status" className="flex items-center gap-1.5 text-xs font-medium text-success">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             Saved brand voice for {brandName}.
@@ -333,7 +316,6 @@ export function BrandVoiceForm({ brandName }: BrandVoiceFormProps) {
     )
   }
 
-  const formKey = `${cleanBrand}:${voiceQuery.dataUpdatedAt}`
-  return <BrandVoiceFields key={formKey} brandName={cleanBrand} initialVoice={voiceQuery.data} />
+  return <BrandVoiceFields key={cleanBrand} brandName={cleanBrand} initialVoice={voiceQuery.data} />
 }
 

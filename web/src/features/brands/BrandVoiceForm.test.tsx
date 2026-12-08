@@ -62,17 +62,20 @@ describe('BrandVoiceForm', () => {
     await user.click(screen.getByRole('button', { name: /Save Brand Voice/ }))
 
     await waitFor(() =>
-      expect(responsesApi.saveBrandVoice).toHaveBeenCalledWith({
-        brand_name: 'Spice Garden',
-        tone: 'friendly and concise',
-        communication_guidelines: 'Thank guests by dish.',
-        response_templates: ['Glad you enjoyed it!'],
-        preferred_vocabulary: ['hospitality'],
-        avoid_phrases: ['valued feedback'],
-        preferred_language: 'English',
-        similarity_threshold: 0.8,
-        auto_approve_positive: true,
-      }),
+      expect(responsesApi.saveBrandVoice).toHaveBeenCalledWith(
+        {
+          brand_name: 'Spice Garden',
+          tone: 'friendly and concise',
+          communication_guidelines: 'Thank guests by dish.',
+          response_templates: ['Glad you enjoyed it!'],
+          preferred_vocabulary: ['hospitality'],
+          avoid_phrases: ['valued feedback'],
+          preferred_language: 'English',
+          similarity_threshold: 0.8,
+          auto_approve_positive: true,
+        },
+        expect.anything(),
+      ),
     )
     expect(await screen.findByText(/Saved brand voice for Spice Garden/)).toBeInTheDocument()
   })

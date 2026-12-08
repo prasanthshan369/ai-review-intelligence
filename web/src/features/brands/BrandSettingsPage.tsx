@@ -81,7 +81,7 @@ export function BrandSettingsPage() {
             aria-selected={section === 'attributes'}
             onClick={() => setSection('attributes')}
           >
-            Attributes (Agent 3)
+            Sentiment &amp; Attributes
           </Button>
           <Button
             role="tab"
@@ -90,7 +90,7 @@ export function BrandSettingsPage() {
             aria-selected={section === 'voice'}
             onClick={() => setSection('voice')}
           >
-            Brand Voice (Agent 4)
+            Brand Voice &amp; Replies
           </Button>
         </div>
       </div>
