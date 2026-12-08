@@ -36,6 +36,7 @@ def test_response_defaults() -> None:
     assert settings.response_qdrant_path == "data/qdrant"
     assert settings.response_qdrant_url == ""
     assert settings.response_qdrant_collection == "responses"
+    assert settings.response_embedding_provider == "gemini"
 
 
 def test_response_settings_read_response_prefixed_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,6 +66,7 @@ def test_response_settings_read_dotenv_file(tmp_path: Path) -> None:
         ("RESPONSE_EMBEDDING_DIMENSIONS", "0"),
         ("RESPONSE_QDRANT_PATH", ""),
         ("RESPONSE_QDRANT_COLLECTION", ""),
+        ("RESPONSE_EMBEDDING_PROVIDER", "openai"),
     ],
 )
 def test_response_settings_reject_invalid_values(
@@ -80,3 +82,4 @@ def test_response_settings_do_not_change_agent3_settings() -> None:
     assert settings.review_intelligence_concurrency == 2
     assert settings.evidence_correction_retries == 1
     assert settings.recurring_min_mentions == 2
+

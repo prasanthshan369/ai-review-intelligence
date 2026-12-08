@@ -29,6 +29,7 @@ from core.schemas.response import (
     ResponseRequest,
     SimilarityHit,
     StoredResponse,
+    UniquenessCheck,
     UniquenessResult,
 )
 from core.schemas.review import ReviewInput
@@ -65,5 +66,6 @@ __all__ = [
     "Sentiment",
     "SimilarityHit",
     "StoredResponse",
+    "UniquenessCheck",
     "UniquenessResult",
 ]

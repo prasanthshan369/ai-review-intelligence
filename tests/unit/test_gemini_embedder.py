@@ -45,15 +45,16 @@ class _FakeEmbedModels:
         self,
         *,
         model: str,
-        contents: list[str],
+        contents: list[genai_types.Content],
         config: genai_types.EmbedContentConfig,
     ) -> genai_types.EmbedContentResponse:
-        self.calls.append({"model": model, "contents": contents, "config": config})
+        texts = [part.text for content in contents for part in content.parts or []]
+        self.calls.append({"model": model, "contents": texts, "config": config})
         outcome = self._outcomes.pop(0)
         if isinstance(outcome, BaseException):
             raise outcome
         if callable(outcome):
-            result: genai_types.EmbedContentResponse = outcome(contents)
+            result: genai_types.EmbedContentResponse = outcome(texts)
             return result
         assert isinstance(outcome, genai_types.EmbedContentResponse)
         return outcome
@@ -71,6 +72,7 @@ class _FakeClient:
 
 
 def _per_text(contents: list[str]) -> genai_types.EmbedContentResponse:
+    # Receives the extracted texts (see _FakeEmbedModels).
     return _response([_vector(float(i)) for i in range(len(contents))])
 
 
@@ -214,3 +216,29 @@ def test_failure_logs_never_include_key_or_text(caplog: pytest.LogCaptureFixture
         asyncio.run(embedder.embed(["Customer phone 98400 12345"]))
     assert FAKE_KEY not in caplog.text
     assert "98400" not in caplog.text
+
+
+def test_each_text_is_sent_as_its_own_content() -> None:
+    # gemini-embedding-2 merges a plain list of strings into one embedding (live finding).
+    captured: list[list[genai_types.Content]] = []
+
+    class _CapturingModels(_FakeEmbedModels):
+        async def embed_content(
+            self,
+            *,
+            model: str,
+            contents: list[genai_types.Content],
+            config: genai_types.EmbedContentConfig,
+        ) -> genai_types.EmbedContentResponse:
+            captured.append(contents)
+            return await super().embed_content(model=model, contents=contents, config=config)
+
+    client = _FakeClient([_response([_vector(1.0), _vector(2.0)])])
+    client.models = _CapturingModels([_response([_vector(1.0), _vector(2.0)])])
+    client.aio = _FakeAio(client.models)
+    embedder = GeminiEmbedder(_settings(), client=client)
+
+    asyncio.run(embedder.embed(["Good staff", "Nice service"]))
+
+    assert len(captured[0]) == 2
+    assert all(isinstance(content, genai_types.Content) for content in captured[0])

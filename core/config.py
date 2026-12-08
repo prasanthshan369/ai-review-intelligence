@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Higher than Agent 3's analysis temperature to encourage varied wording (PDF B.6).
     response_generation_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     response_examples_top_k: int = Field(default=3, ge=0)
+    # "fake" swaps Gemini embeddings for the deterministic FakeEmbedder (dev/test only, Mock).
+    response_embedding_provider: Literal["gemini", "fake"] = "gemini"
     response_embedding_model: str = Field(default="gemini-embedding-2", min_length=1)
     response_embedding_dimensions: int = Field(default=768, ge=1)
     # Local file mode by default; ":memory:" gives an in-process store (tests).

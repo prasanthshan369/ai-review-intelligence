@@ -72,6 +72,10 @@ class ResponseVectorStore:
         self._dimensions = dimensions
         self._create_payload_indexes = create_payload_indexes
 
+    @property
+    def dimensions(self) -> int:
+        return self._dimensions
+
     @classmethod
     def from_settings(cls, settings: Settings) -> "ResponseVectorStore":
         return cls(

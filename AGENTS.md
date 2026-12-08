@@ -72,6 +72,8 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | `core/agents/review_intelligence/prompts/` | Prompt text only |
 | `core/agents/review_intelligence/nodes/` | One workflow operation per file |
 | `core/agents/review_intelligence/` (`graph`, `runner`, `batch`) | Orchestration |
+| `core/embeddings/` | `Embedder` protocol, `GeminiEmbedder`, `FakeEmbedder` (Mock), `build_embedder` factory |
+| `core/agents/response_generator/` (`vector_store.py`, `uniqueness.py`) | Agent 4: Qdrant response history; uniqueness engine (brand/store/batch similarity, generic phrases) |
 | `core/validation/` | Pure checks (evidence) |
 | `core/aggregation/` | Pure batch calculations |
 | `core/excel/` | Excel read/write |

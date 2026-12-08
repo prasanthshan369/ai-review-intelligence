@@ -33,7 +33,7 @@ class _AsyncEmbedModelsProtocol(Protocol):
         self,
         *,
         model: str,
-        contents: list[str],
+        contents: list[genai_types.Content],
         config: genai_types.EmbedContentConfig,
     ) -> genai_types.EmbedContentResponse: ...
 
@@ -113,7 +113,7 @@ class GeminiEmbedder:
             started = time.perf_counter()
             try:
                 return await self._client.aio.models.embed_content(
-                    model=self._model, contents=batch, config=self._config
+                    model=self._model, contents=_as_contents(batch), config=self._config
                 )
             except genai_errors.APIError as exc:
                 mapped_error, retryable = _map_api_error(exc)
@@ -175,3 +175,9 @@ class GeminiEmbedder:
                 raise LLMResponseError(f"Embedding {index} contains non-finite values")
             vectors.append(list(values))
         return vectors
+
+
+def _as_contents(texts: list[str]) -> list[genai_types.Content]:
+    # One Content per text: gemini-embedding-2 merges a plain list of strings into a single
+    # embedding (observed in the live test), while separate Contents get one vector each.
+    return [genai_types.Content(parts=[genai_types.Part(text=text)]) for text in texts]

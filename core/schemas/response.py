@@ -140,6 +140,26 @@ class UniquenessResult(BaseModel):
         return self.max_similarity <= self.threshold
 
 
+class UniquenessCheck(BaseModel):
+    """One draft's uniqueness outcome across brand, store and batch scopes."""
+
+    model_config = _STRICT
+
+    result: UniquenessResult
+    # Kept so the accepted draft is stored without a second embedding call.
+    vector: list[float] = Field(..., min_length=1)
+    # Text of the closest prior reply, quoted in regeneration feedback.
+    most_similar_text: str | None = None
+    generic_phrases: list[str] = Field(default_factory=list)
+    # True when the review has no GBP Location ID; store_max_similarity is then 0.0.
+    store_check_skipped: bool = False
+
+    @property
+    def needs_regeneration(self) -> bool:
+        """PDF B.5 (similarity above threshold) or B.7 (generic phrasing)."""
+        return not self.result.is_unique or bool(self.generic_phrases)
+
+
 class StoredResponse(BaseModel):
     """Qdrant payload for one generated response, stored at generation time."""
 

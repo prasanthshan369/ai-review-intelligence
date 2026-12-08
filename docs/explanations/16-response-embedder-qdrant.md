@@ -1,7 +1,7 @@
 # 16 — Agent 4 Step 2: Embedder + Qdrant Response Store
 
 **Status:**
-- `GeminiEmbedder`: **Implemented**, unit-tested with a fake `google-genai` client. Real Gemini embedding calls are **Not live-tested**.
+- `GeminiEmbedder`: **Implemented**, unit-tested with a fake `google-genai` client. The live test (`test_response_embedder_live.py`) passed once in Step 3.
 - `ResponseVectorStore`: **Implemented**, tested against real Qdrant in `:memory:` and local-file mode. Server mode (`RESPONSE_QDRANT_URL`) is **Not live-tested**.
 - Uniqueness scoring and regeneration: **Pending** (Step 3). Nothing calls these components yet.
 
@@ -9,6 +9,7 @@
 | File | Responsibility |
 |---|---|
 | `core/embeddings/protocols.py` | `Embedder` protocol (`dimensions`, `async embed(texts)`). Callers depend on this; tests pass fakes. |
+| `core/embeddings/fake_embedder.py`, `factory.py` | `FakeEmbedder` (Mock: hashed bag-of-words) and `build_embedder(settings)` chosen by `RESPONSE_EMBEDDING_PROVIDER` (added in Step 3) |
 | `core/embeddings/gemini_embedder.py` | `GeminiEmbedder`: `google-genai` `aio.models.embed_content`, batching, retries, validation |
 | `core/agents/response_generator/vector_store.py` | `ResponseVectorStore` and `build_qdrant_client` |
 | `core/agents/response_generator/errors.py` | `VectorStoreError`, `CollectionMismatchError`, `InvalidVectorError`, `InvalidPayloadError` |
@@ -19,7 +20,8 @@
 2. `embed(texts)` rejects blank text with `ValueError` before any API call. An empty list returns `[]` without a call.
 3. Texts go in batches of up to **100** (Gemini's per-request batch limit) with `output_dimensionality = RESPONSE_EMBEDDING_DIMENSIONS`.
 4. Transient errors (429, 5xx, timeout, network) are retried with the same `GEMINI_MAX_RETRIES` and backoff settings as `GeminiClient`. It reuses that client's error classification (`_map_api_error`), so both clients retry the same failures. A 401/403 error is not retried and raises `LLMAuthError`.
-5. Each response is validated: the vector count must equal the batch size, each vector must have exactly the configured dimensions, and values must be finite. Anything else raises `LLMResponseError`. Vectors come back in input order.
+5. Each text is sent as its own `Content`. A plain list of strings makes `gemini-embedding-2` return one merged embedding; this was found by the live test in Step 3.
+6. Each response is validated: the vector count must equal the batch size, each vector must have exactly the configured dimensions, and values must be finite. Anything else raises `LLMResponseError`. Vectors come back in input order.
 
 ## Qdrant architecture
 - One collection (`RESPONSE_QDRANT_COLLECTION`, default `responses`) with a single unnamed vector of size `RESPONSE_EMBEDDING_DIMENSIONS`, using **Cosine** distance.

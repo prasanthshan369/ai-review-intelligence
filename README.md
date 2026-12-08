@@ -4,7 +4,7 @@ Review intelligence and auto-response system for Google Business Profile (GBP) r
 
 - **Agent 3 (Review Intelligence)**: **Implemented** — two-level review & attribute sentiment analysis (LangGraph + Google Gemini structured JSON), deterministic verbatim evidence validation, batch importance aggregation, 2-sheet Excel import/export, PostgreSQL persistence, FastAPI endpoints, and a React + TypeScript dashboard.
 - **Fake LLM Mode (`LLM_MODE=fake`)**: **Mock (dev/UI testing only)** — swaps Gemini for deterministic keyword/star-rating heuristics in `api/` so you can exercise the UI without API quota.
-- **Agent 4 (Auto-Response & Publishing)**: **Pending** — contextual reply generation, Qdrant uniqueness checks, guardrails, approval queue, and mock GBP publishing are not implemented yet.
+- **Agent 4 (Review Response Intelligence)**: **In progress** — schemas/config, Gemini embedder, Qdrant response store and uniqueness engine are implemented; reply generation, guardrails, approval queue and mock GBP publishing are **Pending**.
 
 ---
 
@@ -244,7 +244,11 @@ npm test
 | FastAPI endpoints | Implemented | Excel/JSON jobs, polling, results, Excel download, brand attributes, `/health`; validation unit + PostgreSQL/API integration tests pass (with fake LLM) |
 | Fake LLM mode (`LLM_MODE=fake`) | Mock (dev/UI testing only) | Deterministic keyword/star heuristics in `core/llm/fake_client.py`; no Gemini calls; sample `data/samples/spice_garden_ui_test.xlsx` |
 | React dashboard (`web/`) | Implemented (`Not live-tested`) | App shell, theme tokens, upload & polling, results charts, review table & evidence drawer, brand settings; ESLint, `tsc`, Vite build, and Vitest pass (`Not live-tested` in browser) |
-| Agent 4 | Pending | Auto-response generation, Qdrant uniqueness check, guardrails, approval queue UI, mock GBP publish |
+| Agent 4 schemas & `RESPONSE_*` config | Implemented | `core/schemas/response.py`, `core/config.py`; unit-tested |
+| Agent 4 embedder + Qdrant store | Implemented | `GeminiEmbedder` (live test `test_response_embedder_live.py` passed once on `gemini-embedding-2`, 768 dims); `ResponseVectorStore` tested on Qdrant `:memory:` and local file mode; server mode `Not live-tested` |
+| `FakeEmbedder` (`RESPONSE_EMBEDDING_PROVIDER=fake`) | Mock (dev/tests only) | Hashed bag-of-words, not semantic |
+| Agent 4 uniqueness engine | Implemented | Brand/store/batch similarity, generic phrases, regeneration feedback, best-attempt pick; unit-tested with `FakeEmbedder` + Qdrant `:memory:` |
+| Agent 4 generation, guardrails, graph, approval, publish | Pending | Steps 4–11 |
 
 ## Known Limitations
 
