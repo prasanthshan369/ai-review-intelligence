@@ -153,10 +153,9 @@ describe('UploadForm via UploadPage', () => {
   })
 
   it('"Try with sample data" uploads the bundled sample workbook through the normal flow', async () => {
-    const blob = new Blob(['xlsx-bytes'])
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(blob, { status: 200 }))
+      .mockResolvedValue(new Response('xlsx-bytes', { status: 200 }))
     vi.mocked(reviewIntelligenceApi.createExcelJob).mockResolvedValue({
       job_id: 'job-sample',
       accepted: 10,

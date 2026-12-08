@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrandVoiceForm } from '@/features/brands/BrandVoiceForm'
@@ -43,20 +43,25 @@ describe('BrandVoiceForm', () => {
     const toneInput = screen.getByLabelText('Tone')
     expect(toneInput).toHaveValue('warm and professional')
 
-    await user.clear(toneInput)
-    await user.type(toneInput, 'friendly and concise')
-    await user.type(screen.getByLabelText('Preferred language (optional)'), 'English')
-    await user.type(screen.getByLabelText('Similarity threshold (0–1)'), '0.8')
-    await user.type(
-      screen.getByLabelText('Communication guidelines (optional)'),
-      'Thank guests by dish.',
-    )
-    await user.type(
-      screen.getByLabelText('Style templates (one per line, optional)'),
-      'Glad you enjoyed it!',
-    )
-    await user.type(screen.getByLabelText('Preferred vocabulary (comma-separated)'), 'hospitality')
-    await user.type(screen.getByLabelText('Avoid phrases (comma-separated)'), 'valued feedback')
+    fireEvent.change(toneInput, { target: { value: 'friendly and concise' } })
+    fireEvent.change(screen.getByLabelText('Preferred language (optional)'), {
+      target: { value: 'English' },
+    })
+    fireEvent.change(screen.getByLabelText('Similarity threshold (0–1)'), {
+      target: { value: '0.8' },
+    })
+    fireEvent.change(screen.getByLabelText('Communication guidelines (optional)'), {
+      target: { value: 'Thank guests by dish.' },
+    })
+    fireEvent.change(screen.getByLabelText('Style templates (one per line, optional)'), {
+      target: { value: 'Glad you enjoyed it!' },
+    })
+    fireEvent.change(screen.getByLabelText('Preferred vocabulary (comma-separated)'), {
+      target: { value: 'hospitality' },
+    })
+    fireEvent.change(screen.getByLabelText('Avoid phrases (comma-separated)'), {
+      target: { value: 'valued feedback' },
+    })
     await user.click(screen.getByRole('checkbox'))
 
     await user.click(screen.getByRole('button', { name: /Save Brand Voice/ }))
