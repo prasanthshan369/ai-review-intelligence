@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -27,8 +28,9 @@ from core.schemas import (
     RowStatus,
     Sentiment,
 )
+from scripts.make_sample_input import build_sample_workbook
+from scripts.make_ui_sample import UI_SAMPLE_ROWS
 
-_SAMPLE = Path(__file__).resolve().parents[2] / "data" / "samples" / "spice_garden_ui_test.xlsx"
 _VALET = AttributeDefinition(
     attribute_id="valet_parking",
     name="Valet Parking",
@@ -44,7 +46,12 @@ def _catalog(with_valet: bool) -> AttributeCatalog:
 
 
 def _run_sample(with_valet: bool) -> tuple[list[ReviewInput], BatchAnalysisResponse]:
-    reviews = read_reviews_excel(_SAMPLE).reviews
+    # Built from the generator's fixed 5-review rows (Tamil and valet-parking cases included),
+    # not from data/samples/spice_garden_ui_test.xlsx, which is a demo file that may be edited.
+    with tempfile.TemporaryDirectory() as tmp:
+        workbook = Path(tmp) / "spice_garden_ui_test.xlsx"
+        build_sample_workbook(workbook, UI_SAMPLE_ROWS)
+        reviews = read_reviews_excel(workbook).reviews
     graph = build_review_intelligence_graph(FakeStructuredLLM())
     batch = asyncio.run(run_agent3_batch(reviews, _catalog(with_valet), graph))
     return reviews, batch
