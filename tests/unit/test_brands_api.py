@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, SecretStr
 
+from api.auth import require_demo_auth
 from api.dependencies import get_db, get_graph, get_settings
 from api.main import create_app
 from core.agents.review_intelligence import build_review_intelligence_graph
@@ -39,6 +40,7 @@ def _build_brand_client() -> TestClient:
     app.dependency_overrides[get_db] = _dummy_db
     app.dependency_overrides[get_graph] = lambda: fake_graph
     app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 
@@ -118,6 +120,7 @@ def test_list_brand_attributes_sets_is_custom_true_for_brand_and_false_for_defau
         yield _BrandQuerySession([("valet_parking", "Restaurant / Hotel")])
 
     app.dependency_overrides[get_db] = _spice_db
+    app.dependency_overrides[require_demo_auth] = lambda: None
     client = TestClient(app)
 
     resp_a = client.get(

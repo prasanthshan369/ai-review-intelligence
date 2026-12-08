@@ -1,7 +1,9 @@
-import { MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
+import { LogOut, MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { HealthBadge } from '@/app/layout/HealthBadge'
 import { ThemeToggle } from '@/app/layout/ThemeToggle'
+import { useAuth } from '@/features/auth/AuthContext'
+import { Button } from '@/shared/ui/Button'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
@@ -22,6 +24,8 @@ const NAV_ITEMS = [
 ] as const
 
 export function AppLayout() {
+  const { isAuthenticated, logout } = useAuth()
+
   return (
     <div className="min-h-screen bg-bg text-text">
       <header className="border-b border-border bg-surface">
@@ -43,6 +47,12 @@ export function AppLayout() {
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3">
             <HealthBadge />
             <ThemeToggle />
+            {isAuthenticated ? (
+              <Button variant="ghost" size="sm" onClick={logout} aria-label="Log out">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Log out</span>
+              </Button>
+            ) : null}
           </div>
         </div>
       </header>

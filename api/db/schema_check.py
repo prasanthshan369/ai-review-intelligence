@@ -10,6 +10,8 @@ from psycopg import errors as pg_errors
 from sqlalchemy import create_engine
 from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 
+from api.db.session import normalize_database_url
+
 logger = logging.getLogger(__name__)
 
 SCHEMA_OUTDATED_MESSAGE = (
@@ -41,7 +43,7 @@ def schema_revision_warning(database_url: str) -> str | None:
     """
     if not database_url.strip():
         return None
-    engine = create_engine(database_url, pool_pre_ping=True)
+    engine = create_engine(normalize_database_url(database_url), pool_pre_ping=True)
     try:
         with engine.connect() as connection:
             current = MigrationContext.configure(connection).get_current_revision()

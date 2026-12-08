@@ -31,6 +31,8 @@ from api.services.review_intelligence_jobs import (
 from api.services.review_intelligence_uploads import (
     MAX_EXCEL_BYTES,
     ExcelUploadTooLargeError,
+    ExcelUploadTooManyRowsError,
+    enforce_upload_row_limit,
     find_duplicate_review_ids,
     parse_uploaded_excel,
     read_upload_bounded,
@@ -104,6 +106,14 @@ async def create_job_from_excel(
                 "row_errors": [err.model_dump() for err in read_result.errors],
             },
         )
+
+    try:
+        enforce_upload_row_limit(read_result.reviews, settings.max_upload_rows)
+    except ExcelUploadTooManyRowsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
 
     job_id = await enqueue_agent3_job(
         background_tasks,

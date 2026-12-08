@@ -39,6 +39,9 @@ def build_qdrant_client(settings: Settings) -> AsyncQdrantClient:
     """Return a server client when RESPONSE_QDRANT_URL is set, else local file or in-memory."""
     url = settings.response_qdrant_url.strip()
     if url:
+        api_key = settings.response_qdrant_api_key.get_secret_value().strip()
+        if api_key:
+            return AsyncQdrantClient(url=url, api_key=api_key)
         return AsyncQdrantClient(url=url)
     if settings.response_qdrant_path == MEMORY_LOCATION:
         return AsyncQdrantClient(location=MEMORY_LOCATION)

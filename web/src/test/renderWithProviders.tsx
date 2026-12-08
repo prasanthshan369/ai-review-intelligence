@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@/app/theme/ThemeProvider'
+import { AuthProvider } from '@/features/auth/AuthProvider'
 
 export interface RenderWithProvidersOptions {
   initialEntries?: string[]
@@ -48,7 +49,9 @@ export function renderWithProviders(
   const result = render(
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={initialEntries}>{routedUi}</MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries}>{routedUi}</MemoryRouter>
+        </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   )

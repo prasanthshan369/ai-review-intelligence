@@ -4,18 +4,22 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
+from api.auth import require_demo_auth
+from api.db.job_repository import mark_stale_jobs_failed
 from api.db.schema_check import (
     SCHEMA_OUTDATED_MESSAGE,
     is_missing_schema_error,
     schema_revision_warning,
 )
-from api.db.session import get_session_factory
+from api.db.session import get_session_factory, session_scope
 from api.dependencies import get_settings
+from api.routers.auth import router as auth_router
 from api.routers.brands import router as brands_router
 from api.routers.response import router as response_router
 from api.routers.review_intelligence import legacy_router as review_intelligence_legacy_router
@@ -76,6 +80,18 @@ def _check_database(database_url: str) -> str:
         return "error"
 
 
+def _recover_stale_jobs(database_url: str) -> int:
+    if not database_url.strip():
+        return 0
+    try:
+        factory = get_session_factory(database_url)
+        with session_scope(factory) as session:
+            return mark_stale_jobs_failed(session)
+    except SQLAlchemyError as exc:
+        logger.warning("Stale job recovery skipped error_type=%s", type(exc).__name__)
+        return 0
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Configure logging, attribute defaults, and optional Gemini graph on startup."""
@@ -89,6 +105,9 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     schema_warning = await run_in_threadpool(schema_revision_warning, settings.database_url)
     if schema_warning:
         logger.warning(schema_warning)
+    recovered = await run_in_threadpool(_recover_stale_jobs, settings.database_url)
+    if recovered:
+        logger.warning("Marked %d stale job(s) failed after server restart", recovered)
     response_runtime = _build_response_runtime_if_configured(settings)
     fastapi_app.state.response_runtime = response_runtime
     logger.info(
@@ -105,8 +124,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
             await response_runtime.close()
 
 
-def create_app() -> FastAPI:
-    """Construct the FastAPI application with Agent 3 and Brand routes."""
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Construct the FastAPI application with auth, Agent 3, Agent 4, and Brand routes."""
     fastapi_app = FastAPI(
         title="GBP Review Intelligence API",
         version="0.1.0",
@@ -120,10 +139,25 @@ def create_app() -> FastAPI:
     fastapi_app.state.review_intelligence_graph = None
     fastapi_app.state.response_runtime = None
 
-    fastapi_app.include_router(review_intelligence_router)
-    fastapi_app.include_router(review_intelligence_legacy_router)
-    fastapi_app.include_router(brands_router)
-    fastapi_app.include_router(response_router)
+    active_settings = settings if settings is not None else get_core_settings()
+    cors_origins = active_settings.cors_origin_list()
+    if cors_origins:
+        fastapi_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+            # Required so browser clients on Vercel can read .xlsx download filenames.
+            expose_headers=["Content-Disposition"],
+        )
+
+    protected = [Depends(require_demo_auth)]
+    fastapi_app.include_router(auth_router)
+    fastapi_app.include_router(review_intelligence_router, dependencies=protected)
+    fastapi_app.include_router(review_intelligence_legacy_router, dependencies=protected)
+    fastapi_app.include_router(brands_router, dependencies=protected)
+    fastapi_app.include_router(response_router, dependencies=protected)
 
     @fastapi_app.exception_handler(ProgrammingError)
     async def schema_error_handler(_request: Request, exc: ProgrammingError) -> JSONResponse:

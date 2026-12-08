@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from '@/app/theme/ThemeProvider'
+import { AuthProvider } from '@/features/auth/AuthProvider'
 import type { ApiError } from '@/shared/api/errors'
 
 function shouldRetryQuery(failureCount: number, error: ApiError): boolean {
@@ -22,7 +23,9 @@ const queryClient = new QueryClient({
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
     </ThemeProvider>
   )
 }

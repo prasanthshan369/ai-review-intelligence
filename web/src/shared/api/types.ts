@@ -4,6 +4,10 @@ type Schemas = components['schemas']
 
 export type HealthResponse = Schemas['HealthResponse']
 
+export type PasscodeVerifyRequest = Schemas['PasscodeVerifyRequest']
+export type TokenResponse = Schemas['TokenResponse']
+export type AuthSessionResponse = Schemas['AuthSessionResponse']
+
 export type RowError = Schemas['RowError']
 export type JobCreated = Schemas['JobCreated']
 export type JobStatus = Schemas['JobStatus']

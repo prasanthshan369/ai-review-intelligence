@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from api.db.models import Base
+from api.db.session import normalize_database_url
 from core.config import Settings
 
 config = context.config
@@ -17,8 +18,8 @@ target_metadata = Base.metadata
 def _get_sqlalchemy_url() -> str:
     configured = (config.get_main_option("sqlalchemy.url") or "").strip()
     if configured:
-        return configured
-    settings_url = Settings().database_url.strip()
+        return normalize_database_url(configured)
+    settings_url = normalize_database_url(Settings().database_url)
     if not settings_url:
         raise RuntimeError("DATABASE_URL is required to run Alembic migrations")
     return settings_url

@@ -17,6 +17,7 @@ from qdrant_client import AsyncQdrantClient
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 
+from api.auth import require_demo_auth
 from api.db import (
     Brand,
     Job,
@@ -169,6 +170,7 @@ def client(db_url: str) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_response_runtime] = lambda: runtime
+    app.dependency_overrides[require_demo_auth] = lambda: None
     yield TestClient(app)
 
 

@@ -336,10 +336,11 @@ class _ClientSpy:
     ids=["memory", "local-file", "server-url-wins"],
 )
 def test_build_qdrant_client_selects_mode(
-    monkeypatch: pytest.MonkeyPatch, overrides: dict[str, str], expected: dict[str, str]
+    monkeypatch: pytest.MonkeyPatch, overrides: dict[str, Any], expected: dict[str, str]
 ) -> None:
+    monkeypatch.delenv("RESPONSE_QDRANT_API_KEY", raising=False)
     monkeypatch.setattr(vector_store_module, "AsyncQdrantClient", _ClientSpy)
-    client = build_qdrant_client(Settings(**overrides))
+    client = build_qdrant_client(Settings(_env_file=None, **overrides))  # type: ignore[call-arg]
     assert isinstance(client, _ClientSpy)
     assert client.kwargs == expected
 

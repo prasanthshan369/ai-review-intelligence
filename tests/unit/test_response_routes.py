@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from api.auth import require_demo_auth
 from api.db.response_repository import ResponseNotFoundError
 from api.dependencies import get_db, get_response_runtime, get_settings
 from api.main import create_app
@@ -35,6 +36,7 @@ def _app(runtime: object | None = "runtime") -> TestClient:
     )
     if runtime is not None:
         app.dependency_overrides[get_response_runtime] = lambda: runtime
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 

@@ -121,6 +121,34 @@ class HealthResponse(BaseModel):
     database: Literal["ok", "error"]
 
 
+class PasscodeVerifyRequest(BaseModel):
+    """Shared demo passcode submission."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    passcode: str = Field(..., min_length=1, max_length=256)
+
+
+class TokenResponse(BaseModel):
+    """Signed JWT issued after verifying the shared demo passcode."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int = Field(..., ge=1)
+    expires_at: datetime
+
+
+class AuthSessionResponse(BaseModel):
+    """Authenticated session metadata."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    authenticated: Literal[True] = True
+    expires_at: datetime
+
+
 
 class ResponseJobCreate(BaseModel):
     """Start Agent 4 on the reviews of a completed Agent 3 job (reusing its stored analysis)."""

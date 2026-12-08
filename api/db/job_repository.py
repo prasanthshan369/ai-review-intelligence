@@ -100,3 +100,25 @@ def fail_job(
     session.flush()
     return job
 
+
+def mark_stale_jobs_failed(
+    session: Session,
+    *,
+    error: str = "Interrupted by server restart",
+    finished_at: datetime | None = None,
+) -> int:
+    """Mark orphaned pending/running jobs failed after an in-process server restart."""
+    stale = list(
+        session.query(Job).filter(
+            Job.status.in_([JobStatus.pending.value, JobStatus.running.value])
+        )
+    )
+    now = finished_at or datetime.now(UTC)
+    for job in stale:
+        job.status = JobStatus.failed.value
+        job.error = error
+        job.finished_at = now
+    if stale:
+        session.flush()
+    return len(stale)
+

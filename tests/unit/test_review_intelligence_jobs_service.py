@@ -11,6 +11,7 @@ from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, SecretStr
 
+from api.auth import require_demo_auth
 from api.db.models import JobStatus
 from api.dependencies import get_base_catalog, get_db, get_graph, get_settings
 from api.main import create_app
@@ -60,6 +61,7 @@ def _build_service_client() -> TestClient:
     app.dependency_overrides[get_db] = _dummy_db
     app.dependency_overrides[get_graph] = lambda: fake_graph
     app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 
@@ -431,6 +433,7 @@ def test_create_job_route_delegates_to_enqueue_agent3_job_once(
         database_url="", gemini_api_key=SecretStr("")
     )
     app.dependency_overrides[get_base_catalog] = AttributeCatalog
+    app.dependency_overrides[require_demo_auth] = lambda: None
     client = TestClient(app)
 
     resp = client.post(

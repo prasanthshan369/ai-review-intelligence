@@ -14,6 +14,10 @@ class ExcelUploadTooLargeError(ValueError):
     """Raised when an uploaded `.xlsx` file exceeds `MAX_EXCEL_BYTES`."""
 
 
+class ExcelUploadTooManyRowsError(ValueError):
+    """Raised when an uploaded `.xlsx` file exceeds `max_upload_rows`."""
+
+
 class AsyncReadableFile(Protocol):
     """Minimal async upload interface needed for bounded chunk reading."""
 
@@ -61,4 +65,12 @@ def find_duplicate_review_ids(reviews: Sequence[ReviewInput]) -> list[str]:
             duplicates.append(review.review_id)
         seen.add(review.review_id)
     return duplicates
+
+
+def enforce_upload_row_limit(reviews: Sequence[ReviewInput], max_rows: int) -> None:
+    """Reject oversized review batches to protect LLM quota and memory."""
+    if len(reviews) > max_rows:
+        raise ExcelUploadTooManyRowsError(
+            f"Excel file contains {len(reviews)} reviews, exceeding the {max_rows} review limit"
+        )
 

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, SecretStr
 
+from api.auth import require_demo_auth
 from api.dependencies import get_db, get_graph, get_settings
 from api.main import create_app
 from core.agents.review_intelligence import build_review_intelligence_graph
@@ -55,6 +56,7 @@ def _build_validation_client() -> TestClient:
     app.dependency_overrides[get_db] = _dummy_db
     app.dependency_overrides[get_graph] = lambda: fake_graph
     app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 
@@ -217,6 +219,7 @@ def test_returns_503_when_gemini_graph_is_none(monkeypatch: pytest.MonkeyPatch) 
     try:
         test_app = create_app()
         test_app.dependency_overrides[get_db] = _dummy_db
+        test_app.dependency_overrides[require_demo_auth] = lambda: None
         with TestClient(test_app) as client:
             resp_json = client.post(
                 "/review-intelligence/jobs", json=[_sample_review_payload("R1")]

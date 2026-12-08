@@ -269,6 +269,7 @@ def test_outdated_schema_is_reported_clearly(db_url: str) -> None:
     from fastapi.testclient import TestClient
     from pydantic import SecretStr
 
+    from api.auth import require_demo_auth
     from api.db.schema_check import SCHEMA_OUTDATED_MESSAGE, schema_revision_warning
     from api.dependencies import get_settings
     from api.main import create_app
@@ -286,6 +287,7 @@ def test_outdated_schema_is_reported_clearly(db_url: str) -> None:
         app.dependency_overrides[get_settings] = lambda: Settings(  # type: ignore[call-arg]
             _env_file=None, database_url=db_url, gemini_api_key=SecretStr("")
         )
+        app.dependency_overrides[require_demo_auth] = lambda: None
         response = TestClient(app).get("/response/responses")
         assert response.status_code == 503
         assert response.json()["detail"] == SCHEMA_OUTDATED_MESSAGE

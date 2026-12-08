@@ -1,0 +1,54 @@
+databases:
+  # Note: Render free PostgreSQL instances expire after 90 days; upgrade for long-term persistence.
+  - name: gbp-review-intelligence-db
+    plan: free
+    databaseName: gbp_review_intelligence
+    user: promanage
+
+services:
+  # Note: Render free web services sleep after 15m inactivity; use starter for always-on demos.
+  - type: web
+    name: gbp-review-intelligence-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gbp-review-intelligence-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEMO_ACCESS_TOKEN
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_EXPIRE_MINUTES
+        value: "10080"
+      - key: LLM_MODE
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: RESPONSE_EMBEDDING_PROVIDER
+        value: gemini
+      - key: RESPONSE_EMBEDDING_MODEL
+        value: gemini-embedding-2
+      - key: RESPONSE_EMBEDDING_DIMENSIONS
+        value: "768"
+      - key: RESPONSE_QDRANT_URL
+        sync: false
+      - key: RESPONSE_QDRANT_API_KEY
+        sync: false
+      - key: RESPONSE_QDRANT_COLLECTION
+        value: responses
+      - key: REVIEW_INTELLIGENCE_CONCURRENCY
+        value: "1"
+      - key: RESPONSE_CONCURRENCY
+        value: "1"
+      - key: MAX_UPLOAD_ROWS
+        value: "500"
+      - key: LOG_LEVEL
+        value: INFO

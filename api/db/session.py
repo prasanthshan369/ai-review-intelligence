@@ -8,8 +8,20 @@ from sqlalchemy.orm import Session, sessionmaker
 from core.config import get_settings
 
 
+def normalize_database_url(database_url: str) -> str:
+    """Ensure PostgreSQL URLs use the installed psycopg3 dialect for SQLAlchemy/Alembic."""
+    url = database_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def _resolve_database_url(database_url: str | None = None) -> str:
-    url = (database_url if database_url is not None else get_settings().database_url).strip()
+    url = normalize_database_url(
+        database_url if database_url is not None else get_settings().database_url
+    )
     if not url:
         raise ValueError("DATABASE_URL is missing or blank")
     return url
@@ -19,7 +31,7 @@ def _resolve_database_url(database_url: str | None = None) -> str:
 def get_engine(database_url: str | None = None) -> Engine:
     """Return a cached synchronous SQLAlchemy engine for the configured PostgreSQL URL."""
     url = _resolve_database_url(database_url)
-    return create_engine(url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=1800)
 
 
 def get_session_factory(database_url: str | None = None) -> sessionmaker[Session]:

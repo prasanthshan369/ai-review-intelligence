@@ -16,6 +16,7 @@ from pydantic import BaseModel, SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 
+from api.auth import require_demo_auth
 from api.db import (
     AttributeSentimentRecord,
     Brand,
@@ -186,6 +187,7 @@ def _build_client(db_url: str) -> TestClient:
     )
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_graph] = lambda: fake_graph
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 

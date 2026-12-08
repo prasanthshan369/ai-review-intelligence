@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Passcode
+         * @description Verify the shared demo passcode and return a signed 7-day JWT.
+         */
+        post: operations["verify_passcode_auth_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Session
+         * @description Confirm the caller's bearer JWT is valid and return its expiration time.
+         */
+        get: operations["check_session_auth_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review-intelligence/jobs/excel": {
         parameters: {
             query?: never;
@@ -526,6 +566,23 @@ export interface components {
              */
             is_new: boolean;
         };
+        /**
+         * AuthSessionResponse
+         * @description Authenticated session metadata.
+         */
+        AuthSessionResponse: {
+            /**
+             * Authenticated
+             * @default true
+             * @constant
+             */
+            authenticated: true;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** Body_create_job_from_excel_review_intelligence_jobs_excel_post */
         Body_create_job_from_excel_review_intelligence_jobs_excel_post: {
             /**
@@ -738,6 +795,14 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+        };
+        /**
+         * PasscodeVerifyRequest
+         * @description Shared demo passcode submission.
+         */
+        PasscodeVerifyRequest: {
+            /** Passcode */
+            passcode: string;
         };
         /**
          * PublishingStatus
@@ -977,6 +1042,27 @@ export interface components {
          */
         Sentiment: "Positive" | "Negative" | "Neutral" | "Mixed";
         /**
+         * TokenResponse
+         * @description Signed JWT issued after verifying the shared demo passcode.
+         */
+        TokenResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /** Expires In */
+            expires_in: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /**
          * UniquenessResult
          * @description Embedding-similarity outcome against brand-scoped history (M1).
          */
@@ -1014,6 +1100,59 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verify_passcode_auth_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasscodeVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_session_auth_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionResponse"];
+                };
+            };
+        };
+    };
     create_job_from_excel_review_intelligence_jobs_excel_post: {
         parameters: {
             query?: never;

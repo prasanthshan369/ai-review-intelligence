@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, SecretStr
 
+from api.auth import require_demo_auth
 from api.dependencies import get_base_catalog, get_db, get_graph, get_settings
 from api.main import create_app
 from api.routers.review_intelligence import legacy_router, router
@@ -91,6 +92,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
         database_url="", gemini_api_key=SecretStr("")
     )
     app.dependency_overrides[get_base_catalog] = AttributeCatalog
+    app.dependency_overrides[require_demo_auth] = lambda: None
     return TestClient(app)
 
 

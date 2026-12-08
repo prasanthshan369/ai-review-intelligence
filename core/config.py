@@ -59,14 +59,30 @@ class Settings(BaseSettings):
     response_qdrant_path: str = Field(default="data/qdrant", min_length=1)
     # When non-empty, a Qdrant server URL is used instead of response_qdrant_path.
     response_qdrant_url: str = ""
+    response_qdrant_api_key: SecretStr = Field(default=SecretStr(""))
     response_qdrant_collection: str = Field(default="responses", min_length=1)
     # Mock GBP review source (FR1 "GBP integration"): local JSON in the reviews.list shape.
     response_gbp_mock_file: str = Field(
         default="data/samples/mock_gbp_reviews.json", min_length=1
     )
 
+    # Deployment, upload limits, CORS, and shared demo-passcode JWT authentication.
+    cors_origins: str = ""
+    max_upload_rows: int = Field(default=500, ge=1)
+    demo_access_token: SecretStr = Field(default=SecretStr(""))
+    jwt_secret_key: SecretStr = Field(default=SecretStr(""))
+    jwt_expire_minutes: int = Field(default=7 * 24 * 60, ge=1)
+
     log_level: str = "INFO"
     database_url: str = ""
+
+    def cors_origin_list(self) -> list[str]:
+        """Return explicit, trimmed CORS origin strings."""
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache(maxsize=1)
