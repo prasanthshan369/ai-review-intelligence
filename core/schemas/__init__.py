@@ -27,6 +27,8 @@ from core.schemas.response import (
     LLMJudgeResult,
     ResponseOutput,
     ResponseRequest,
+    SimilarityHit,
+    StoredResponse,
     UniquenessResult,
 )
 from core.schemas.review import ReviewInput
@@ -61,5 +63,7 @@ __all__ = [
     "SHEET2_COLUMNS",
     "SHEET2_NAME",
     "Sentiment",
+    "SimilarityHit",
+    "StoredResponse",
     "UniquenessResult",
 ]

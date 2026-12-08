@@ -2,8 +2,9 @@
 
 from datetime import datetime
 from typing import Literal, Self
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from core.schemas.enums import (
     ApprovalStatus,
@@ -37,6 +38,17 @@ class BrandVoice(BaseModel):
     avoid_phrases: list[str] = Field(default_factory=list)
     # None means reply in the review's own language (PDF FR 9).
     preferred_language: str | None = None
+    # Per-brand overrides; None falls back to the global RESPONSE_* setting.
+    similarity_threshold: float | None = Field(default=None, gt=0.0, le=1.0)
+    auto_approve_positive: bool | None = None
+
+    def resolve_similarity_threshold(self, default: float) -> float:
+        """Return this brand's threshold, or `default` (RESPONSE_SIMILARITY_THRESHOLD)."""
+        return default if self.similarity_threshold is None else self.similarity_threshold
+
+    def resolve_auto_approve_positive(self, default: bool) -> bool:
+        """Return this brand's auto-approve flag, or `default` (RESPONSE_AUTO_APPROVE_POSITIVE)."""
+        return default if self.auto_approve_positive is None else self.auto_approve_positive
 
 
 class ResponseRequest(BaseModel):
@@ -126,6 +138,33 @@ class UniquenessResult(BaseModel):
     def is_unique(self) -> bool:
         """PDF B.5: regenerate only when similarity exceeds the threshold."""
         return self.max_similarity <= self.threshold
+
+
+class StoredResponse(BaseModel):
+    """Qdrant payload for one generated response, stored at generation time."""
+
+    model_config = _STRICT
+
+    # Agent 4 generates this UUID; it is also the Qdrant point ID.
+    response_id: UUID
+    review_id: str = Field(..., min_length=1)
+    brand_name: str = Field(..., min_length=1)
+    business_name: str = Field(..., min_length=1)
+    # Store identity for store-level filtering; optional because the PDF input allows it blank.
+    gbp_location_id: str | None = None
+    approval_status: ApprovalStatus
+    generated_response: str = Field(..., min_length=1, max_length=MAX_RESPONSE_CHARS)
+    response_language: str = Field(..., min_length=1)
+    created_at: AwareDatetime
+
+
+class SimilarityHit(BaseModel):
+    """One stored response matched by vector search, with its clamped cosine similarity."""
+
+    model_config = _STRICT
+
+    response: StoredResponse
+    similarity: float = Field(..., ge=0.0, le=1.0)
 
 
 class ResponseOutput(BaseModel):

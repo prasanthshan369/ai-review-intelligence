@@ -1,9 +1,11 @@
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
+from core.config import Settings
 from core.schemas import (
     MAX_RESPONSE_CHARS,
     Agent3Output,
@@ -21,6 +23,8 @@ from core.schemas import (
     ReviewInput,
     RowStatus,
     Sentiment,
+    SimilarityHit,
+    StoredResponse,
     UniquenessResult,
 )
 
@@ -404,3 +408,100 @@ def test_output_round_trips_through_json() -> None:
         manual_review_reasons=["Guardrail flagged"],
     )
     assert ResponseOutput.model_validate_json(output.model_dump_json()) == output
+
+
+# --- BrandVoice overrides (Step 2) ----------------------------------------------
+
+
+def test_brand_voice_overrides_default_to_none_and_fall_back_to_global() -> None:
+    voice = BrandVoice(brand_name="ABC Cafe")
+    assert voice.similarity_threshold is None
+    assert voice.auto_approve_positive is None
+    assert voice.resolve_similarity_threshold(0.85) == 0.85
+    assert voice.resolve_auto_approve_positive(False) is False
+    assert voice.resolve_auto_approve_positive(True) is True
+
+
+def test_brand_voice_fallback_uses_global_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RESPONSE_SIMILARITY_THRESHOLD", "0.9")
+    monkeypatch.setenv("RESPONSE_AUTO_APPROVE_POSITIVE", "true")
+    settings = Settings()
+    voice = BrandVoice(brand_name="ABC Cafe")
+    assert voice.resolve_similarity_threshold(settings.response_similarity_threshold) == 0.9
+    assert voice.resolve_auto_approve_positive(settings.response_auto_approve_positive) is True
+
+
+def test_brand_voice_explicit_overrides_win_over_global() -> None:
+    voice = BrandVoice(
+        brand_name="ABC Cafe", similarity_threshold=0.75, auto_approve_positive=False
+    )
+    assert voice.resolve_similarity_threshold(0.85) == 0.75
+    assert voice.resolve_auto_approve_positive(True) is False
+
+
+def test_brand_voice_accepts_threshold_upper_bound() -> None:
+    assert BrandVoice(brand_name="ABC Cafe", similarity_threshold=1.0).similarity_threshold == 1.0
+
+
+@pytest.mark.parametrize("threshold", [0.0, -0.2, 1.01])
+def test_brand_voice_rejects_invalid_threshold(threshold: float) -> None:
+    with pytest.raises(ValidationError, match="similarity_threshold"):
+        BrandVoice(brand_name="ABC Cafe", similarity_threshold=threshold)
+
+
+# --- StoredResponse / SimilarityHit (Step 2) ------------------------------------
+
+
+def _stored_payload(**overrides: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "response_id": "6f1c2b0e-3d0a-4c1e-9b8f-2a7d5e4c3b21",
+        "review_id": "R201",
+        "brand_name": "ABC Cafe",
+        "business_name": "ABC Cafe - Anna Nagar",
+        "gbp_location_id": "locations/123",
+        "approval_status": "Pending",
+        "generated_response": "Our team will be delighted to hear your appreciation!",
+        "response_language": "English",
+        "created_at": "2026-12-08T10:30:00+00:00",
+    }
+    data.update(overrides)
+    return data
+
+
+def test_stored_response_parses_qdrant_json_payload() -> None:
+    stored = StoredResponse.model_validate(_stored_payload())
+    assert stored.approval_status == ApprovalStatus.Pending
+    assert StoredResponse.model_validate(stored.model_dump(mode="json")) == stored
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"response_id": "not-a-uuid"},
+        {"brand_name": ""},
+        {"approval_status": "Published"},
+        {"generated_response": ""},
+        {"created_at": "2026-12-08T10:30:00"},
+        {"unexpected": "field"},
+    ],
+    ids=["bad-uuid", "blank-brand", "bad-status", "blank-response", "naive-datetime", "extra"],
+)
+def test_stored_response_rejects_invalid_payload(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        StoredResponse.model_validate(_stored_payload(**overrides))
+
+
+def test_stored_response_allows_missing_location() -> None:
+    stored = StoredResponse.model_validate(_stored_payload(gbp_location_id=None))
+    assert stored.gbp_location_id is None
+
+
+@pytest.mark.parametrize("similarity", [-0.01, 1.01])
+def test_similarity_hit_rejects_out_of_range(similarity: float) -> None:
+    with pytest.raises(ValidationError):
+        SimilarityHit(
+            response=StoredResponse.model_validate(_stored_payload()), similarity=similarity
+        )

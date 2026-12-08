@@ -9,4 +9,4 @@ sqlalchemy==2.1.10
 alembic==1.20.1
 psycopg[binary]==3.3.9
 openpyxl==3.1.5
-
+qdrant-client==1.20.0
