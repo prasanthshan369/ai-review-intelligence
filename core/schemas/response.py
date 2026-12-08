@@ -1,0 +1,191 @@
+"""Pydantic contracts for the Review Response Intelligence Agent (PDF Agent 4)."""
+
+from datetime import datetime
+from typing import Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from core.schemas.enums import (
+    ApprovalStatus,
+    GuardrailCategory,
+    GuardrailStatus,
+    PublishingStatus,
+    RowStatus,
+    Sentiment,
+)
+from core.schemas.output import Agent3Output
+from core.schemas.review import ReviewInput
+
+# Upper bound kept in line with GBP's documented 4096-character reply limit (not live-verified).
+MAX_RESPONSE_CHARS = 4096
+
+_STRICT = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class BrandVoice(BaseModel):
+    """Brand communication guidelines, templates and language preference (PDF FR 10-11, D)."""
+
+    model_config = _STRICT
+
+    brand_name: str = Field(..., min_length=1)
+    tone: str = Field(default="warm and professional", min_length=1)
+    communication_guidelines: str | None = None
+    # Templates are style guidance for the LLM, never sent verbatim: the PDF rejects
+    # random template selection as a uniqueness strategy.
+    response_templates: list[str] = Field(default_factory=list)
+    preferred_vocabulary: list[str] = Field(default_factory=list)
+    avoid_phrases: list[str] = Field(default_factory=list)
+    # None means reply in the review's own language (PDF FR 9).
+    preferred_language: str | None = None
+
+
+class ResponseRequest(BaseModel):
+    """Agent 4 input for one review: the original review, its Agent 3 analysis and brand voice."""
+
+    model_config = _STRICT
+
+    review: ReviewInput
+    # A Failed analysis is accepted here; the context node fails the row explicitly (M6).
+    analysis: Agent3Output
+    brand_voice: BrandVoice
+
+    @model_validator(mode="after")
+    def _validate_consistency(self) -> Self:
+        if self.review.review_id != self.analysis.review_id:
+            raise ValueError("review.review_id must match analysis.review_id")
+        if self.review.brand_name != self.brand_voice.brand_name:
+            raise ValueError("brand_voice.brand_name must match review.brand_name")
+        return self
+
+
+class GeneratedReply(BaseModel):
+    """Structured LLM generation output, following the PDF section D prompt OUTPUT list."""
+
+    model_config = _STRICT
+
+    generated_response: str = Field(..., min_length=1, max_length=MAX_RESPONSE_CHARS)
+    response_language: str = Field(..., min_length=1)
+    contextual_relevance: float = Field(..., ge=0.0, le=1.0)
+    approval_required: bool
+    manual_review_reason: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_manual_review_reason(self) -> Self:
+        if self.approval_required and not self.manual_review_reason:
+            raise ValueError("manual_review_reason is required when approval_required is true")
+        return self
+
+
+class GuardrailFinding(BaseModel):
+    """One guardrail violation, raised either by a regex rule or by the LLM judge."""
+
+    model_config = _STRICT
+
+    source: Literal["rule", "llm"]
+    category: GuardrailCategory
+    reason: str = Field(..., min_length=1)
+
+
+class LLMJudgeResult(BaseModel):
+    """Structured output of the optional LLM guardrail judge."""
+
+    model_config = _STRICT
+
+    passed: bool
+    findings: list[GuardrailFinding] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_findings(self) -> Self:
+        if self.passed == bool(self.findings):
+            raise ValueError("passed must be true exactly when findings is empty")
+        return self
+
+
+class UniquenessResult(BaseModel):
+    """Embedding-similarity outcome against brand-scoped history (M1)."""
+
+    model_config = _STRICT
+
+    # Similarities are cosine scores clamped to [0, 1]; negative cosine counts as dissimilar.
+    max_similarity: float = Field(..., ge=0.0, le=1.0)
+    store_max_similarity: float = Field(..., ge=0.0, le=1.0)
+    uniqueness_score: float = Field(..., ge=0.0, le=1.0)
+    threshold: float = Field(..., gt=0.0, le=1.0)
+    most_similar_response_id: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_scores(self) -> Self:
+        # Store history is a subset of brand history, so its maximum cannot be higher.
+        if self.store_max_similarity > self.max_similarity:
+            raise ValueError("store_max_similarity cannot exceed brand-level max_similarity")
+        if self.uniqueness_score != round(1.0 - self.max_similarity, 4):
+            raise ValueError("uniqueness_score must equal round(1 - max_similarity, 4)")
+        return self
+
+    @property
+    def is_unique(self) -> bool:
+        """PDF B.5: regenerate only when similarity exceeds the threshold."""
+        return self.max_similarity <= self.threshold
+
+
+class ResponseOutput(BaseModel):
+    """Full Agent 4 result for one review; carries every PDF Agent 4 output Excel column."""
+
+    model_config = _STRICT
+
+    review_id: str = Field(..., min_length=1)
+    business_name: str = Field(..., min_length=1)
+    review_sentiment: Sentiment | None = None
+    status: RowStatus
+    reply: GeneratedReply | None = None
+    uniqueness: UniquenessResult | None = None
+    attempts: int = Field(default=0, ge=0)
+    guardrail_status: GuardrailStatus | None = None
+    guardrail_findings: list[GuardrailFinding] = Field(default_factory=list)
+    approval_required: bool = False
+    manual_review_reasons: list[str] = Field(default_factory=list)
+    approval_status: ApprovalStatus = ApprovalStatus.Pending
+    publishing_status: PublishingStatus = PublishingStatus.Pending
+    published_at: datetime | None = None
+    error_details: str | None = None
+    processing_date: datetime
+
+    @model_validator(mode="after")
+    def _validate_row_status(self) -> Self:
+        if self.status == RowStatus.Success:
+            if self.reply is None or self.uniqueness is None or self.guardrail_status is None:
+                raise ValueError("reply, uniqueness and guardrail_status are required on Success")
+            if self.attempts < 1:
+                raise ValueError("attempts must be at least 1 on Success")
+        elif not self.error_details:
+            raise ValueError("error_details is required when status is Failed")
+        elif self.approval_status != ApprovalStatus.Pending:
+            raise ValueError("a Failed row cannot be approved or rejected")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_guardrails(self) -> Self:
+        if (self.guardrail_status == GuardrailStatus.Flagged) != bool(self.guardrail_findings):
+            raise ValueError("guardrail_status must be Flagged exactly when findings exist")
+        # PDF C: flagged and sensitive responses always go to human approval.
+        if self.guardrail_status == GuardrailStatus.Flagged and not self.approval_required:
+            raise ValueError("a Flagged response must have approval_required set")
+        if self.approval_required and not self.manual_review_reasons:
+            raise ValueError("manual_review_reasons is required when approval_required is true")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_publishing(self) -> Self:
+        if self.publishing_status == PublishingStatus.Published:
+            if self.approval_status != ApprovalStatus.Approved:
+                raise ValueError("only an Approved response can be Published")
+            if self.published_at is None:
+                raise ValueError("published_at is required when Published")
+        elif self.published_at is not None:
+            raise ValueError("published_at must be empty unless Published")
+        if self.publishing_status == PublishingStatus.Failed:
+            if self.approval_status != ApprovalStatus.Approved:
+                raise ValueError("only an Approved response can fail publishing")
+            if not self.error_details:
+                raise ValueError("error_details is required when publishing Failed")
+        return self
