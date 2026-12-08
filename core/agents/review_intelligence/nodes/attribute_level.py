@@ -5,6 +5,7 @@ from core.agents.review_intelligence.prompts.attribute_level import (
     ATTRIBUTE_LEVEL_SYSTEM_PROMPT,
     build_attribute_level_prompt,
 )
+from core.agents.review_intelligence.prompts.review_level import DEFAULT_SUPPORTED_LANGUAGES
 from core.llm.protocols import StructuredLLM
 from core.schemas.analysis import AttributeAnalysisResult, AttributeSentiment, ReviewAnalysis
 from core.schemas.attributes import AttributeDefinition
@@ -68,6 +69,7 @@ async def analyze_attributes(
     *,
     category: str,
     correction_note: str | None = None,
+    supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES,
 ) -> list[AttributeSentiment]:
     """Run Node 2 attribute-level sentiment extraction and normalize against the catalog."""
     prompt = build_attribute_level_prompt(
@@ -75,6 +77,7 @@ async def analyze_attributes(
         review_analysis,
         attributes,
         correction_note=correction_note,
+        supported_languages=supported_languages,
     )
     result = await llm.generate_structured(
         prompt,

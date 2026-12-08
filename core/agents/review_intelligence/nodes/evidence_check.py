@@ -7,6 +7,7 @@ from core.agents.review_intelligence.nodes.attribute_level import analyze_attrib
 from core.agents.review_intelligence.prompts.attribute_level import (
     build_evidence_correction_note,
 )
+from core.agents.review_intelligence.prompts.review_level import DEFAULT_SUPPORTED_LANGUAGES
 from core.llm.errors import LLMError
 from core.llm.protocols import StructuredLLM
 from core.schemas.analysis import AttributeSentiment, ReviewAnalysis
@@ -103,6 +104,7 @@ async def validate_and_correct(
     *,
     category: str,
     max_corrections: int = 1,
+    supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES,
 ) -> EvidenceOutcome:
     """Validate attribute evidence quotes and retry failing attributes up to `max_corrections`."""
     if max_corrections < 0:
@@ -148,6 +150,7 @@ async def validate_and_correct(
                 llm,
                 category=category,
                 correction_note=build_evidence_correction_note(failing_ids),
+                supported_languages=supported_languages,
             )
         except LLMError as exc:
             error_type = type(exc).__name__

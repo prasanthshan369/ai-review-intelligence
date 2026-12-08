@@ -2,6 +2,9 @@ import re
 
 from core.schemas.review import ReviewInput
 
+# PDF E prompt INPUT "Supported Language"; overridable via REVIEW_INTELLIGENCE_SUPPORTED_LANGUAGES.
+DEFAULT_SUPPORTED_LANGUAGES = "English, Tamil, Hindi"
+
 _REVIEW_TAG_PATTERN = re.compile(r"<(/?review\s*)>", re.IGNORECASE)
 
 REVIEW_LEVEL_SYSTEM_PROMPT = """\
@@ -35,7 +38,9 @@ def escape_review_tags(review_text: str) -> str:
     return _REVIEW_TAG_PATTERN.sub(r"&lt;\1&gt;", review_text)
 
 
-def build_review_level_prompt(review: ReviewInput) -> str:
+def build_review_level_prompt(
+    review: ReviewInput, *, supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES
+) -> str:
     """Format business context and untrusted review text into the Node 1 user prompt."""
     lines = [
         f"Brand Name: {review.brand_name}",
@@ -50,6 +55,7 @@ def build_review_level_prompt(review: ReviewInput) -> str:
     lines.extend(
         [
             f"Star Rating: {review.star_rating}/5 (supporting context only)",
+            f"Supported Languages: {supported_languages} (output fields always in English)",
             "",
             "Review Text:",
             "<review>",

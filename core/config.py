@@ -34,6 +34,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("REVIEW_INTELLIGENCE_CONCURRENCY", "AGENT3_CONCURRENCY"),
     )
     recurring_min_mentions: int = Field(default=2, ge=1)
+    # PDF Agent 3 prompt INPUT "Supported Language"; output fields stay English.
+    review_intelligence_supported_languages: str = Field(
+        default="English, Tamil, Hindi", min_length=1
+    )
 
     # Review Response Intelligence Agent (Agent 4). Env names are the upper-cased field names.
     # PDF B.5/B.10 require a configurable threshold; 0.85 cosine similarity is our default.
@@ -56,6 +60,10 @@ class Settings(BaseSettings):
     # When non-empty, a Qdrant server URL is used instead of response_qdrant_path.
     response_qdrant_url: str = ""
     response_qdrant_collection: str = Field(default="responses", min_length=1)
+    # Mock GBP review source (FR1 "GBP integration"): local JSON in the reviews.list shape.
+    response_gbp_mock_file: str = Field(
+        default="data/samples/mock_gbp_reviews.json", min_length=1
+    )
 
     log_level: str = "INFO"
     database_url: str = ""

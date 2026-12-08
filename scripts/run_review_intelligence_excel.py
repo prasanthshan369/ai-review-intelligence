@@ -60,7 +60,9 @@ def run_excel(
 
     catalog = AttributeCatalog()
     graph = build_review_intelligence_graph(
-        llm, max_corrections=settings.evidence_correction_retries
+        llm,
+        max_corrections=settings.evidence_correction_retries,
+        supported_languages=settings.review_intelligence_supported_languages,
     )
 
     batch = asyncio.run(

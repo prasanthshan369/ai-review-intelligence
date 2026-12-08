@@ -1,6 +1,9 @@
 from collections.abc import Sequence
 
-from core.agents.review_intelligence.prompts.review_level import escape_review_tags
+from core.agents.review_intelligence.prompts.review_level import (
+    DEFAULT_SUPPORTED_LANGUAGES,
+    escape_review_tags,
+)
 from core.schemas.analysis import ReviewAnalysis
 from core.schemas.attributes import AttributeDefinition
 from core.schemas.review import ReviewInput
@@ -43,9 +46,13 @@ def build_attribute_level_prompt(
     review_analysis: ReviewAnalysis,
     attributes: Sequence[AttributeDefinition],
     correction_note: str | None = None,
+    *,
+    supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES,
 ) -> str:
     """Format business context, Node 1 context, configured attributes, and escaped review text."""
     lines = [
+        f"Brand Name: {review.brand_name}",
+        f"Business Name: {review.business_name}",
         f"Business Category: {review.business_category}",
     ]
     if review.business_description:
@@ -54,6 +61,7 @@ def build_attribute_level_prompt(
     lines.extend(
         [
             f"Star Rating: {review.star_rating}/5 (supporting context only)",
+            f"Supported Languages: {supported_languages}",
             "",
             "Review-Level Context (Node 1):",
             f"Overall Sentiment: {review_analysis.overall_sentiment.value}",

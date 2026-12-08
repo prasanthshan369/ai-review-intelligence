@@ -9,6 +9,7 @@ from core.agents.review_intelligence.nodes import (
     analyze_review,
     validate_and_correct,
 )
+from core.agents.review_intelligence.prompts.review_level import DEFAULT_SUPPORTED_LANGUAGES
 from core.llm.errors import LLMError, LLMResponseError
 from core.llm.protocols import StructuredLLM
 from core.schemas.analysis import AttributeSentiment, ReviewAnalysis
@@ -60,6 +61,7 @@ def build_review_intelligence_graph(
     llm: StructuredLLM,
     *,
     max_corrections: int = 1,
+    supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES,
 ) -> ReviewIntelligenceGraph:
     """Build and compile the single-review Agent 3 LangGraph workflow."""
     if max_corrections < 0:
@@ -70,7 +72,9 @@ def build_review_intelligence_graph(
         # Catch only expected LLMError failures so row-level errors short-circuit cleanly
         # while programming bugs (e.g. RuntimeError, TypeError) propagate loudly.
         try:
-            analysis = await analyze_review(review, llm)
+            analysis = await analyze_review(
+                review, llm, supported_languages=supported_languages
+            )
         except LLMError as exc:
             logger.warning(
                 "Agent 3 node failed node=review_level review_id=%s error_type=%s",
@@ -91,6 +95,7 @@ def build_review_intelligence_graph(
                 state["catalog_attributes"],
                 llm,
                 category=state["category"],
+                supported_languages=supported_languages,
             )
         except LLMError as exc:
             logger.warning(
@@ -110,6 +115,7 @@ def build_review_intelligence_graph(
             llm,
             category=state["category"],
             max_corrections=max_corrections,
+            supported_languages=supported_languages,
         )
         return {
             "attributes": outcome.attributes,

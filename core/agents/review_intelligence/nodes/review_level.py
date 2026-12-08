@@ -1,6 +1,7 @@
 import logging
 
 from core.agents.review_intelligence.prompts.review_level import (
+    DEFAULT_SUPPORTED_LANGUAGES,
     REVIEW_LEVEL_SYSTEM_PROMPT,
     build_review_level_prompt,
 )
@@ -11,9 +12,14 @@ from core.schemas.review import ReviewInput
 logger = logging.getLogger(__name__)
 
 
-async def analyze_review(review: ReviewInput, llm: StructuredLLM) -> ReviewAnalysis:
+async def analyze_review(
+    review: ReviewInput,
+    llm: StructuredLLM,
+    *,
+    supported_languages: str = DEFAULT_SUPPORTED_LANGUAGES,
+) -> ReviewAnalysis:
     """Run Node 1 review-level sentiment and intent analysis for a single review."""
-    prompt = build_review_level_prompt(review)
+    prompt = build_review_level_prompt(review, supported_languages=supported_languages)
     analysis = await llm.generate_structured(
         prompt,
         ReviewAnalysis,
