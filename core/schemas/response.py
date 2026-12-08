@@ -113,6 +113,50 @@ class LLMJudgeResult(BaseModel):
         return self
 
 
+class GuardrailOutcome(BaseModel):
+    """Combined result of review-side rules, reply-side rules and the optional LLM judge."""
+
+    model_config = _STRICT
+
+    status: GuardrailStatus
+    findings: list[GuardrailFinding] = Field(default_factory=list)
+    approval_required: bool
+    manual_review_reasons: list[str] = Field(default_factory=list)
+    # Reply-side findings that regenerating the reply can remove (subset of `findings`).
+    fixable_findings: list[GuardrailFinding] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_consistency(self) -> Self:
+        if (self.status == GuardrailStatus.Flagged) != bool(self.findings):
+            raise ValueError("status must be Flagged exactly when findings exist")
+        # PDF C: flagged responses always go to human approval.
+        if self.status == GuardrailStatus.Flagged and not self.approval_required:
+            raise ValueError("a Flagged outcome must require approval")
+        if self.approval_required and not self.manual_review_reasons:
+            raise ValueError("manual_review_reasons is required when approval_required is true")
+        if any(finding not in self.findings for finding in self.fixable_findings):
+            raise ValueError("fixable_findings must be a subset of findings")
+        return self
+
+
+class ApprovalDecision(BaseModel):
+    """Whether a response needs human approval, is auto-approved, or waits as routine Pending."""
+
+    model_config = _STRICT
+
+    approval_required: bool
+    auto_approved: bool
+    reasons: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_decision(self) -> Self:
+        if self.approval_required and self.auto_approved:
+            raise ValueError("a response cannot both require approval and be auto-approved")
+        if self.approval_required and not self.reasons:
+            raise ValueError("reasons are required when approval_required is true")
+        return self
+
+
 class UniquenessResult(BaseModel):
     """Embedding-similarity outcome against brand-scoped history (M1)."""
 

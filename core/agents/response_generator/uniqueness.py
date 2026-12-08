@@ -81,6 +81,7 @@ class _BatchEntry(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     response_id: str
+    review_id: str
     brand_name: str
     gbp_location_id: str | None
     vector: list[float]
@@ -105,6 +106,7 @@ class BatchMemory:
         self,
         *,
         response_id: str,
+        review_id: str,
         brand_name: str,
         gbp_location_id: str | None,
         vector: Sequence[float],
@@ -113,6 +115,7 @@ class BatchMemory:
         self._entries.append(
             _BatchEntry(
                 response_id=response_id,
+                review_id=review_id,
                 brand_name=brand_name,
                 gbp_location_id=gbp_location_id,
                 vector=list(vector),
@@ -121,13 +124,18 @@ class BatchMemory:
         )
 
     def max_similarity(
-        self, vector: Sequence[float], *, brand_name: str, gbp_location_id: str | None
+        self,
+        vector: Sequence[float],
+        *,
+        brand_name: str,
+        gbp_location_id: str | None,
+        exclude_review_id: str | None = None,
     ) -> tuple[SimilarityMatch | None, SimilarityMatch | None]:
         """Return the best (brand-level, store-level) batch matches."""
         brand_best: SimilarityMatch | None = None
         store_best: SimilarityMatch | None = None
         for entry in self._entries:
-            if entry.brand_name != brand_name:
+            if entry.brand_name != brand_name or entry.review_id == exclude_review_id:
                 continue
             match = SimilarityMatch(
                 response_id=entry.response_id,
@@ -178,6 +186,7 @@ class UniquenessChecker:
         self,
         draft_text: str,
         *,
+        review_id: str,
         brand_voice: BrandVoice,
         brand_name: str,
         gbp_location_id: str | None,
@@ -191,14 +200,20 @@ class UniquenessChecker:
 
         location = (gbp_location_id or "").strip()
         store_check_skipped = not location
-        brand_hits = await self._store.search_brand_history(vector, brand_name=brand_name)
+        # The review's own earlier reply (re-run) must not count as its own history.
+        brand_hits = await self._store.search_brand_history(
+            vector, brand_name=brand_name, exclude_review_id=review_id
+        )
         store_hits: list[SimilarityHit] = []
         if not store_check_skipped:
             store_hits = await self._store.search_store_history(
-                vector, brand_name=brand_name, gbp_location_id=location
+                vector, brand_name=brand_name, gbp_location_id=location, exclude_review_id=review_id
             )
         batch_brand, batch_store = batch.max_similarity(
-            vector, brand_name=brand_name, gbp_location_id=location or None
+            vector,
+            brand_name=brand_name,
+            gbp_location_id=location or None,
+            exclude_review_id=review_id,
         )
 
         store_match = _best(_from_hit(store_hits), batch_store)
@@ -237,6 +252,7 @@ class UniquenessChecker:
         await self._store.upsert(stored, vector)
         batch.add(
             response_id=str(stored.response_id),
+            review_id=stored.review_id,
             brand_name=stored.brand_name,
             gbp_location_id=stored.gbp_location_id,
             vector=vector,

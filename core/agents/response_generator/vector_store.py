@@ -31,7 +31,7 @@ HISTORY_STATUSES: frozenset[ApprovalStatus] = frozenset(
 )
 EXAMPLE_STATUSES: frozenset[ApprovalStatus] = frozenset({ApprovalStatus.Approved})
 
-_FILTER_FIELDS = ("brand_name", "gbp_location_id", "approval_status")
+_FILTER_FIELDS = ("brand_name", "gbp_location_id", "approval_status", "review_id")
 
 
 def build_qdrant_client(settings: Settings) -> AsyncQdrantClient:
@@ -145,15 +145,30 @@ class ResponseVectorStore:
         return self._parse_payload(records[0].payload, point_id=records[0].id)
 
     async def search_brand_history(
-        self, vector: Sequence[float], *, brand_name: str, limit: int = 1
+        self,
+        vector: Sequence[float],
+        *,
+        brand_name: str,
+        limit: int = 1,
+        exclude_review_id: str | None = None,
     ) -> list[SimilarityHit]:
         """Brand-level uniqueness history (M1): every non-rejected response of the brand."""
         return await self._search(
-            vector, brand_name=brand_name, statuses=HISTORY_STATUSES, limit=limit
+            vector,
+            brand_name=brand_name,
+            statuses=HISTORY_STATUSES,
+            limit=limit,
+            exclude_review_id=exclude_review_id,
         )
 
     async def search_store_history(
-        self, vector: Sequence[float], *, brand_name: str, gbp_location_id: str, limit: int = 1
+        self,
+        vector: Sequence[float],
+        *,
+        brand_name: str,
+        gbp_location_id: str,
+        limit: int = 1,
+        exclude_review_id: str | None = None,
     ) -> list[SimilarityHit]:
         """Store-level history, reported separately from the brand-level maximum (M1)."""
         if not gbp_location_id.strip():
@@ -164,6 +179,7 @@ class ResponseVectorStore:
             gbp_location_id=gbp_location_id,
             statuses=HISTORY_STATUSES,
             limit=limit,
+            exclude_review_id=exclude_review_id,
         )
 
     async def search_approved_examples(
@@ -185,6 +201,7 @@ class ResponseVectorStore:
         statuses: Collection[ApprovalStatus],
         limit: int,
         gbp_location_id: str | None = None,
+        exclude_review_id: str | None = None,
     ) -> list[SimilarityHit]:
         if not brand_name.strip():
             raise ValueError("brand_name must not be blank")
@@ -208,11 +225,20 @@ class ResponseVectorStore:
                 )
             )
 
+        # A review's own earlier reply (e.g. on a re-run) is not another customer's history.
+        must_not: list[qmodels.Condition] = []
+        if exclude_review_id is not None:
+            must_not.append(
+                qmodels.FieldCondition(
+                    key="review_id", match=qmodels.MatchValue(value=exclude_review_id)
+                )
+            )
+
         with _qdrant_errors("search"):
             result = await self._client.query_points(
                 self._collection,
                 query=list(vector),
-                query_filter=qmodels.Filter(must=conditions),
+                query_filter=qmodels.Filter(must=conditions, must_not=must_not or None),
                 limit=limit,
                 with_payload=True,
             )

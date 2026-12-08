@@ -101,7 +101,7 @@ Dependencies: `qdrant-client==1.20.0` (added in Step 2) and `google-genai` (alre
 ## 12. Known limitations and pending items
 - `BatchMemory` is not concurrency-safe. Step 7 must process same-brand reviews sequentially.
 - Generic phrase matching is lexical: paraphrases of generic replies are caught only by embedding similarity against history, not by the phrase list.
-- Re-running the same review compares its new draft with its own earlier stored reply (no review exclusion, per your specification).
+- ~~Re-running the same review compared its draft with its own earlier reply.~~ Fixed in Step 4: `check(review_id=...)` excludes the same review in Qdrant and `BatchMemory`.
 - `FakeEmbedder` is lexical (Mock), so its similarities don't reflect meaning.
 - Not done yet: generation and prompts (Step 6), the attempt loop and runner (Step 7), and storing the approval status update (Step 9).
 

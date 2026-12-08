@@ -4,7 +4,7 @@ Review intelligence and auto-response system for Google Business Profile (GBP) r
 
 - **Agent 3 (Review Intelligence)**: **Implemented** — two-level review & attribute sentiment analysis (LangGraph + Google Gemini structured JSON), deterministic verbatim evidence validation, batch importance aggregation, 2-sheet Excel import/export, PostgreSQL persistence, FastAPI endpoints, and a React + TypeScript dashboard.
 - **Fake LLM Mode (`LLM_MODE=fake`)**: **Mock (dev/UI testing only)** — swaps Gemini for deterministic keyword/star-rating heuristics in `api/` so you can exercise the UI without API quota.
-- **Agent 4 (Review Response Intelligence)**: **In progress** — schemas/config, Gemini embedder, Qdrant response store and uniqueness engine are implemented; reply generation, guardrails, approval queue and mock GBP publishing are **Pending**.
+- **Agent 4 (Review Response Intelligence)**: **In progress** — schemas/config, Gemini embedder, Qdrant response store, uniqueness engine and guardrails are implemented; reply generation, approval queue and mock GBP publishing are **Pending**.
 
 ---
 
@@ -248,7 +248,9 @@ npm test
 | Agent 4 embedder + Qdrant store | Implemented | `GeminiEmbedder` (live test `test_response_embedder_live.py` passed once on `gemini-embedding-2`, 768 dims); `ResponseVectorStore` tested on Qdrant `:memory:` and local file mode; server mode `Not live-tested` |
 | `FakeEmbedder` (`RESPONSE_EMBEDDING_PROVIDER=fake`) | Mock (dev/tests only) | Hashed bag-of-words, not semantic |
 | Agent 4 uniqueness engine | Implemented | Brand/store/batch similarity, generic phrases, regeneration feedback, best-attempt pick; unit-tested with `FakeEmbedder` + Qdrant `:memory:` |
-| Agent 4 generation, guardrails, graph, approval, publish | Pending | Steps 4–11 |
+| Agent 4 guardrail rules | Implemented | `core/guardrails/rules.py`: review-side + reply-side regex/keyword checks (English-first, a few Tamil/Hindi terms); outcome + approval decision; unit-tested |
+| Agent 4 LLM guardrail judge | Implemented (`Not live-tested`) | `nodes/guardrail_judge.py`; unit-tested with a fake `StructuredLLM`; judge failure routes to human approval |
+| Agent 4 generation, graph, approval workflow, publish | Pending | Steps 5–11 |
 
 ## Known Limitations
 

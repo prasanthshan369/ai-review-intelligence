@@ -52,7 +52,11 @@ class _Ctx:
         return stored
 
     async def add_to_batch(self, text: str, *, response_id: str, **overrides: Any) -> None:
-        data: dict[str, Any] = {"brand_name": BRAND, "gbp_location_id": ANNA_NAGAR}
+        data: dict[str, Any] = {
+            "review_id": f"R-{response_id}",
+            "brand_name": BRAND,
+            "gbp_location_id": ANNA_NAGAR,
+        }
         data.update(overrides)
         self.batch.add(response_id=response_id, vector=await self.vector(text), text=text, **data)
 
@@ -62,9 +66,11 @@ class _Ctx:
         *,
         voice: BrandVoice = VOICE,
         gbp_location_id: str | None = ANNA_NAGAR,
+        review_id: str = "R-new",
     ) -> UniquenessCheck:
         return await self.checker.check(
             text,
+            review_id=review_id,
             brand_voice=voice,
             brand_name=BRAND,
             gbp_location_id=gbp_location_id,
@@ -372,3 +378,28 @@ def test_cosine_similarity_is_clamped(a: list[float], b: list[float], expected: 
 def test_cosine_similarity_rejects_length_mismatch() -> None:
     with pytest.raises(ValueError):
         cosine_similarity([1.0], [1.0, 0.0])
+
+
+# --- Same review is not its own history (Step 4 fix) ----------------------------------
+
+
+def test_rerun_of_review_ignores_its_own_earlier_reply_in_qdrant() -> None:
+    async def _scenario(ctx: _Ctx) -> None:
+        await ctx.seed(REPLY, review_id="R201")
+        assert (await ctx.check(REPLY, review_id="R201")).result.max_similarity == 0.0
+        other = await ctx.check(REPLY, review_id="R202")
+        assert other.result.max_similarity == pytest.approx(1.0, abs=1e-4)
+        assert other.needs_regeneration is True
+
+    _run(_scenario)
+
+
+def test_rerun_of_review_ignores_its_own_earlier_reply_in_batch() -> None:
+    async def _scenario(ctx: _Ctx) -> None:
+        await ctx.add_to_batch(REPLY, response_id="r201-reply", review_id="R201")
+        assert (await ctx.check(REPLY, review_id="R201")).result.max_similarity == 0.0
+        other = await ctx.check(REPLY, review_id="R202")
+        assert other.result.max_similarity == pytest.approx(1.0)
+        assert other.result.store_max_similarity == pytest.approx(1.0)
+
+    _run(_scenario)

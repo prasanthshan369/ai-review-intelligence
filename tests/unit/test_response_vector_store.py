@@ -369,3 +369,27 @@ def test_local_file_mode_persists_across_clients(tmp_path: Path) -> None:
 
     asyncio.run(_write())
     assert asyncio.run(_read()) == stored
+
+
+def test_history_search_can_exclude_one_review() -> None:
+    async def _test(store: ResponseVectorStore) -> None:
+        await store.upsert(_stored(review_id="R201"), A)
+        await store.upsert(_stored(review_id="R202"), A)
+
+        brand = await store.search_brand_history(
+            A, brand_name="ABC Cafe", limit=5, exclude_review_id="R201"
+        )
+        local = await store.search_store_history(
+            A,
+            brand_name="ABC Cafe",
+            gbp_location_id="locations/anna-nagar",
+            limit=5,
+            exclude_review_id="R201",
+        )
+        everything = await store.search_brand_history(A, brand_name="ABC Cafe", limit=5)
+
+        assert [h.response.review_id for h in brand] == ["R202"]
+        assert [h.response.review_id for h in local] == ["R202"]
+        assert len(everything) == 2
+
+    _run(_test)

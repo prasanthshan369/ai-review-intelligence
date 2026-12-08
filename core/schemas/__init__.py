@@ -21,9 +21,11 @@ from core.schemas.excel_rows import (
 from core.schemas.output import Agent3Output, AttributeImportance, BatchAnalysisResponse
 from core.schemas.response import (
     MAX_RESPONSE_CHARS,
+    ApprovalDecision,
     BrandVoice,
     GeneratedReply,
     GuardrailFinding,
+    GuardrailOutcome,
     LLMJudgeResult,
     ResponseOutput,
     ResponseRequest,
@@ -36,6 +38,7 @@ from core.schemas.review import ReviewInput
 
 __all__ = [
     "Agent3Output",
+    "ApprovalDecision",
     "ApprovalStatus",
     "AttributeAnalysisResult",
     "AttributeDefinition",
@@ -47,6 +50,7 @@ __all__ = [
     "GeneratedReply",
     "GuardrailCategory",
     "GuardrailFinding",
+    "GuardrailOutcome",
     "GuardrailStatus",
     "LLMJudgeResult",
     "MAX_RESPONSE_CHARS",
