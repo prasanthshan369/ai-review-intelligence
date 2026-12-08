@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, MessageSquareReply } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
+import { setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
 import { useJobStatus } from '@/features/jobs/useJobStatus'
 import { AttributeBars } from '@/features/results/AttributeBars'
 import { GenerateRepliesButton } from '@/features/approvals/GenerateRepliesButton'
@@ -64,6 +65,12 @@ export function ResultsPage() {
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
   const statusQuery = useJobStatus(jobId ?? null)
+
+  useEffect(() => {
+    if (jobId) {
+      setLastAnalysisJobId(jobId)
+    }
+  }, [jobId])
   const isCompleted = statusQuery.data?.status === 'completed'
   const resultsQuery = useJobResults(jobId, isCompleted)
 
@@ -98,7 +105,7 @@ export function ResultsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-text">
+          <h1 className="page-title text-xl font-semibold tracking-tight text-text">
             Analysis Results
           </h1>
           <p className="mt-0.5 text-xs text-muted">
@@ -121,10 +128,39 @@ export function ResultsPage() {
             Back to upload
           </Link>
           {jobId && isCompleted ? <DownloadExcelButton jobId={jobId} /> : null}
-          {/* The next step after analysis, so it is the primary action. */}
-          {jobId && isCompleted ? <GenerateRepliesButton reviewIntelligenceJobId={jobId} /> : null}
         </div>
       </div>
+
+      {jobId && isCompleted ? (
+        <Card
+          padding="sm"
+          className="flex flex-col gap-4 border-brand/30 bg-brand/5 sm:flex-row sm:items-center sm:justify-between"
+          role="region"
+          aria-label="Next step"
+        >
+          <div className="flex items-start gap-3">
+            <div className="rounded-lg bg-brand/15 p-2 text-brand">
+              <MessageSquareReply className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wide text-brand">
+                Next step
+              </span>
+              <h2 className="mt-0.5 text-base font-semibold text-text">
+                Generate personalized AI replies
+              </h2>
+              <p className="mt-0.5 text-sm text-muted">
+                Create unique, guardrail-checked responses for your analyzed reviews and send them to the approval queue.
+              </p>
+            </div>
+          </div>
+          <GenerateRepliesButton
+            reviewIntelligenceJobId={jobId}
+            className="w-full sm:w-auto sm:shrink-0"
+            buttonClassName="w-full px-5 py-2.5 text-sm font-semibold shadow-sm sm:w-auto"
+          />
+        </Card>
+      ) : null}
 
       {!jobId ? (
         <ErrorMessage error={{ message: 'Missing job ID' }} title="Unable to load results" />

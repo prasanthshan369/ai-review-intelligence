@@ -7,10 +7,16 @@ import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 
 interface GenerateRepliesButtonProps {
   reviewIntelligenceJobId: string
+  className?: string
+  buttonClassName?: string
 }
 
 /** Starts the Review Response Intelligence Agent on a completed analysis job. */
-export function GenerateRepliesButton({ reviewIntelligenceJobId }: GenerateRepliesButtonProps) {
+export function GenerateRepliesButton({
+  reviewIntelligenceJobId,
+  className,
+  buttonClassName,
+}: GenerateRepliesButtonProps) {
   const navigate = useNavigate()
   const mutation = useMutation({
     mutationFn: () => createResponseJob(reviewIntelligenceJobId),
@@ -20,8 +26,13 @@ export function GenerateRepliesButton({ reviewIntelligenceJobId }: GenerateRepli
   })
 
   return (
-    <div className="space-y-2">
-      <Button variant="primary" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+    <div className={['space-y-2', className].filter(Boolean).join(' ')}>
+      <Button
+        variant="primary"
+        onClick={() => mutation.mutate()}
+        disabled={mutation.isPending}
+        className={buttonClassName}
+      >
         {mutation.isPending ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         ) : (

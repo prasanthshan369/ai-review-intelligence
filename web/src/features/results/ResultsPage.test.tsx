@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
 import { ResultsPage } from '@/features/results/ResultsPage'
 import * as reviewIntelligenceApi from '@/shared/api/reviewIntelligence'
 import type { JobResultsResponse, JobStatusResponse } from '@/shared/api/types'
@@ -64,6 +65,7 @@ function makeResults(): JobResultsResponse {
 
 describe('ResultsPage', () => {
   afterEach(() => {
+    window.localStorage.clear()
     vi.resetAllMocks()
   })
 
@@ -98,5 +100,34 @@ describe('ResultsPage', () => {
     expect(screen.getByText('25%')).toBeInTheDocument()
     expect(screen.getByText('3 reviews')).toBeInTheDocument()
     expect(screen.getByText('1 reviews')).toBeInTheDocument()
+  })
+
+  it('persists job ID and renders a prominent Next step CTA for Generate replies when completed', async () => {
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue(makeStatus('completed'))
+    vi.mocked(reviewIntelligenceApi.getJobResults).mockResolvedValue(makeResults())
+
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-123'],
+    })
+
+    const nextStepRegion = await screen.findByRole('region', { name: 'Next step' })
+    expect(nextStepRegion).toBeInTheDocument()
+    expect(within(nextStepRegion).getByText('Generate personalized AI replies')).toBeInTheDocument()
+    expect(within(nextStepRegion).getByRole('button', { name: /Generate replies/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to upload/i })).toHaveAttribute('href', '/')
+    expect(getLastAnalysisJobId()).toBe('job-123')
+  })
+
+  it('does not render Next step CTA while job is still running', async () => {
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue(makeStatus('running'))
+
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-123'],
+    })
+
+    expect(await screen.findByText(/Analyzing 5 reviews/i)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
   })
 })
