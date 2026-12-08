@@ -23,6 +23,7 @@ function makeStatus(status: JobStatusResponse['status']): JobStatusResponse {
     error: null,
     created_at: '2026-12-07T00:00:00Z',
     finished_at: status === 'completed' ? '2026-12-07T00:00:10Z' : null,
+    is_demo: false,
   }
 }
 
@@ -129,5 +130,31 @@ describe('ResultsPage', () => {
 
     expect(await screen.findByText(/Analyzing 5 reviews/i)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
+  })
+
+  it('labels sample-data jobs as simulated AI results', async () => {
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue({
+      ...makeStatus('completed'),
+      is_demo: true,
+    })
+    vi.mocked(reviewIntelligenceApi.getJobResults).mockResolvedValue(makeResults())
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-123'],
+    })
+    expect(
+      await screen.findByText('Demo data: simulated AI results, no live model'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not label normal jobs as demo data', async () => {
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue(makeStatus('completed'))
+    vi.mocked(reviewIntelligenceApi.getJobResults).mockResolvedValue(makeResults())
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-123'],
+    })
+    await screen.findByText('Total reviews')
+    expect(screen.queryByText(/Demo data: simulated AI/)).toBeNull()
   })
 })

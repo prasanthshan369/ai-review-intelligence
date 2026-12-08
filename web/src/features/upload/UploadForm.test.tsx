@@ -59,6 +59,7 @@ describe('UploadForm via UploadPage', () => {
       error: null,
       created_at: '2026-12-07T00:00:00Z',
       finished_at: '2026-12-07T00:00:05Z',
+      is_demo: false,
     })
 
     renderWithProviders(<UploadPage />)
@@ -148,5 +149,40 @@ describe('UploadForm via UploadPage', () => {
     await userEvent.setup().click(submit)
     await waitFor(() => expect(reviewIntelligenceApi.createExcelJob).toHaveBeenCalled())
     expect(vi.mocked(reviewIntelligenceApi.createExcelJob).mock.calls[0][0]).toBe(xlsx)
+    expect(vi.mocked(reviewIntelligenceApi.createExcelJob).mock.calls[0][2]).toEqual({ demo: false })
+  })
+
+  it('"Try with sample data" uploads the bundled sample workbook through the normal flow', async () => {
+    const blob = new Blob(['xlsx-bytes'])
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(blob, { status: 200 }))
+    vi.mocked(reviewIntelligenceApi.createExcelJob).mockResolvedValue({
+      job_id: 'job-sample',
+      accepted: 10,
+      row_errors: [],
+    })
+    renderWithProviders(<UploadPage />)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+
+    await waitFor(() => expect(reviewIntelligenceApi.createExcelJob).toHaveBeenCalled())
+    expect(fetchSpy).toHaveBeenCalledWith('/samples/sample_reviews.xlsx')
+    const [uploaded, , options] = vi.mocked(reviewIntelligenceApi.createExcelJob).mock.calls[0]
+    expect(uploaded.name).toBe('sample_reviews.xlsx')
+    // Sample data always runs on simulated AI; normal uploads do not send the flag.
+    expect(options).toEqual({ demo: true })
+    fetchSpy.mockRestore()
+  })
+
+  it('shows a readable error when the sample workbook cannot be loaded', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 404 }))
+    renderWithProviders(<UploadPage />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+    expect(await screen.findByText('Sample data could not be loaded (HTTP 404)')).toBeInTheDocument()
+    expect(reviewIntelligenceApi.createExcelJob).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
   })
 })

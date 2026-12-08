@@ -56,6 +56,9 @@ export interface paths {
         /**
          * Create Job From Excel
          * @description Upload a `.xlsx` review file, validate rows, and start an Agent 3 job.
+         *
+         *     `demo=true` (the UI's "Try with sample data") runs the job on simulated AI (fake LLM)
+         *     and never calls Gemini; normal uploads are unchanged.
          */
         post: operations["create_job_from_excel_review_intelligence_jobs_excel_post"];
         delete?: never;
@@ -590,6 +593,11 @@ export interface components {
              * Format: binary
              */
             file: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /**
          * BrandAttributeItem
@@ -795,6 +803,11 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Is Demo
+             * @default false
+             */
+            is_demo: boolean;
         };
         /**
          * PasscodeVerifyRequest

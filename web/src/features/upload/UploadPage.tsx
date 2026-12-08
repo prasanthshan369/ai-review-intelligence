@@ -7,6 +7,7 @@ import {
   getLastAnalysisJobId,
   setLastAnalysisJobId,
 } from '@/features/jobs/lastJobStorage'
+import { loadDemoWorkbook } from '@/features/upload/demoSample'
 import { HowItWorks } from '@/features/upload/HowItWorks'
 import { UploadForm } from '@/features/upload/UploadForm'
 import { useCreateExcelJob } from '@/features/upload/useCreateExcelJob'
@@ -53,9 +54,8 @@ function RecentAnalysisBanner({
   onDismiss: () => void
 }) {
   return (
-    <Card
-      padding="sm"
-      className="flex flex-col gap-3 border-brand/30 bg-surface sm:flex-row sm:items-center sm:justify-between"
+    <div
+      className="flex flex-col gap-3 rounded-xl border border-brand/20 bg-brand/5 p-4 sm:flex-row sm:items-center sm:justify-between"
       role="region"
       aria-label="Previous analysis"
     >
@@ -67,7 +67,7 @@ function RecentAnalysisBanner({
           <p className="text-sm font-semibold text-text">Previous analysis available</p>
           <p className="mt-0.5 text-xs text-muted">
             Return to your recent results for job{' '}
-            <code title={jobId} className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text">
+            <code title={jobId} className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text">
               {jobId.slice(0, 8)}
             </code>{' '}
             without re-uploading.
@@ -77,7 +77,7 @@ function RecentAnalysisBanner({
       <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
         <Link
           to={`/results/${encodeURIComponent(jobId)}`}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         >
           View previous results
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -93,7 +93,7 @@ function RecentAnalysisBanner({
           <span className="sr-only sm:not-sr-only">Dismiss</span>
         </Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -102,6 +102,8 @@ export function UploadPage() {
   const activeJobId = searchParams.get('job')?.trim() || null
   const [recentJobId, setRecentJobId] = useState<string | null>(() => getLastAnalysisJobId())
   const uploadMutation = useCreateExcelJob()
+  const [isLoadingSample, setIsLoadingSample] = useState(false)
+  const [sampleError, setSampleError] = useState<string | null>(null)
 
   useEffect(() => {
     if (activeJobId) {
@@ -109,14 +111,26 @@ export function UploadPage() {
     }
   }, [activeJobId])
 
-  function handleSubmitFile(file: File) {
-    uploadMutation.mutate(file, {
+  function handleSubmitFile(file: File, demo = false) {
+    uploadMutation.mutate({ file, demo }, {
       onSuccess: (created) => {
         setLastAnalysisJobId(created.job_id)
         setRecentJobId(created.job_id)
         setSearchParams({ job: created.job_id })
       },
     })
+  }
+
+  async function handleTrySample() {
+    setSampleError(null)
+    setIsLoadingSample(true)
+    try {
+      handleSubmitFile(await loadDemoWorkbook(), true)
+    } catch (err) {
+      setSampleError(err instanceof Error ? err.message : 'Sample data could not be loaded')
+    } finally {
+      setIsLoadingSample(false)
+    }
   }
 
   function handleUploadAnother() {
@@ -150,7 +164,11 @@ export function UploadPage() {
             error={uploadMutation.error}
             onClearError={uploadMutation.reset}
           />
-          <HowItWorks />
+          <HowItWorks
+            onTrySample={handleTrySample}
+            isTryingSample={isLoadingSample || uploadMutation.isPending}
+            sampleError={sampleError}
+          />
         </div>
       </div>
     )

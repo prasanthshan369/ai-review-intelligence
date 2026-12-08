@@ -4,6 +4,7 @@ import type { ApiError } from '@/shared/api/errors'
 import type { BrandAttributeItem } from '@/shared/api/types'
 import { Badge } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Card'
+import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 import { ScrollArea } from '@/shared/ui/ScrollArea'
 
@@ -13,23 +14,6 @@ interface AttributeListProps {
   isPending: boolean
   isError: boolean
   error: ApiError | null
-}
-
-function AttributeListSkeleton() {
-  return (
-    <div
-      className="grid h-full grid-cols-1 gap-4 lg:grid-rows-2"
-      aria-label="Loading brand attributes"
-    >
-      {Array.from({ length: 2 }).map((_, idx) => (
-        <Card key={idx} className="animate-pulse space-y-3">
-          <div className="h-4 w-40 rounded bg-surface-muted" />
-          <div className="h-8 w-full rounded bg-surface-muted" />
-          <div className="h-8 w-5/6 rounded bg-surface-muted" />
-        </Card>
-      ))}
-    </div>
-  )
 }
 
 export function AttributeList({
@@ -50,7 +34,15 @@ export function AttributeList({
   }
 
   if (isPending) {
-    return <AttributeListSkeleton />
+    return (
+      <div className="flex h-full min-h-48 items-center justify-center">
+        <CenteredLoader
+          contained
+          label="Loading brand attributes…"
+          ariaLabel="Loading brand attributes"
+        />
+      </div>
+    )
   }
 
   if (isError && error) {

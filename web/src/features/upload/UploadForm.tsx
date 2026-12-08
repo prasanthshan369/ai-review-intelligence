@@ -89,12 +89,12 @@ export function UploadForm({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={[
-            'flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+            'flex min-h-64 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
             'focus-within:ring-2 focus-within:ring-focus-ring focus-within:ring-offset-2 focus-within:ring-offset-surface',
             isPending ? 'cursor-not-allowed opacity-60' : '',
             isDragging
               ? 'border-brand bg-brand/10'
-              : 'border-border bg-surface-muted hover:border-muted',
+              : 'border-brand/25 bg-surface-muted hover:border-brand/50',
           ].join(' ')}
         >
           <input
@@ -109,11 +109,13 @@ export function UploadForm({
               event.target.value = ''
             }}
           />
-          <Upload className="h-8 w-8 text-muted" aria-hidden="true" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand">
+            <Upload className="h-5 w-5" aria-hidden="true" />
+          </div>
           <span className="mt-3 text-sm font-medium text-text">
             Drop an Excel (.xlsx) file here, or click to browse
           </span>
-          <span className="mt-1 text-xs text-muted">Maximum file size: 5 MB</span>
+          <span className="mt-1 text-xs text-muted">Supports .xlsx · Maximum file size: 5 MB</span>
         </label>
 
         {selectedFile ? (

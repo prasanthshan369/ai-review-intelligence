@@ -1,4 +1,5 @@
-import { Download } from 'lucide-react'
+import { Download, Loader2, PlayCircle } from 'lucide-react'
+import { DEMO_WORKBOOK_URL } from '@/features/upload/demoSample'
 
 const STEPS = [
   {
@@ -25,8 +26,15 @@ const REQUIRED_COLUMNS = [
 ]
 const OPTIONAL_COLUMNS = ['GBP Location ID', 'Reviewer Name', 'Review Date', 'Business Description']
 
+interface HowItWorksProps {
+  /** Runs the normal upload flow with the bundled demo workbook. */
+  onTrySample?: () => void
+  isTryingSample?: boolean
+  sampleError?: string | null
+}
+
 /** The one place that uses the brand gradient; all text stays full white for contrast. */
-export function HowItWorks() {
+export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }: HowItWorksProps) {
   return (
     <section
       aria-label="How it works"
@@ -49,7 +57,7 @@ export function HowItWorks() {
           </li>
         ))}
       </ol>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-current/30 pt-4">
+      <div className="mt-auto space-y-4 rounded-xl border border-current/15 bg-current/5 p-4">
         <dl className="space-y-1 text-sm">
           <div>
             <dt className="inline font-semibold">Required columns: </dt>
@@ -60,15 +68,44 @@ export function HowItWorks() {
             <dd className="inline">{OPTIONAL_COLUMNS.join(', ')}</dd>
           </div>
         </dl>
-        <a
-          href="/samples/sample_reviews.xlsx"
-          download
-          className="inline-flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Download sample workbook
-        </a>
+        <div className="flex flex-wrap gap-2">
+          {onTrySample ? (
+            <button
+              type="button"
+              onClick={onTrySample}
+              disabled={isTryingSample}
+              className="hero-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isTryingSample ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <PlayCircle className="h-4 w-4" aria-hidden="true" />
+              )}
+              Try with sample data
+            </button>
+          ) : null}
+          <a
+            href={DEMO_WORKBOOK_URL}
+            download
+            className="hero-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download sample workbook
+          </a>
+        </div>
+        {onTrySample ? (
+          <p className="text-xs opacity-80">
+            Sample data: 10 fictional reviews for a demo restaurant brand, including a Tamil
+            review and two complaints the guardrails flag. Runs on simulated AI (no live model, no
+            API quota); your own uploads use the configured model.
+          </p>
+        ) : null}
       </div>
+      {sampleError ? (
+        <p role="alert" className="text-sm font-semibold">
+          {sampleError}
+        </p>
+      ) : null}
     </section>
   )
 }

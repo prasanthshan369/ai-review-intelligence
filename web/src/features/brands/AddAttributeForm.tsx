@@ -118,7 +118,7 @@ export function AddAttributeForm({
     validationError ?? (mutation.error ? formatServerError(mutation.error) : null)
 
   return (
-    <Card className="lg:h-full lg:overflow-y-auto">
+    <Card className="flex flex-col lg:h-full lg:overflow-y-auto">
       <h2 className="text-base font-semibold tracking-tight text-text">
         Add Custom Attribute
       </h2>
@@ -126,7 +126,7 @@ export function AddAttributeForm({
         Attach a brand-specific attribute to an existing or new category.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-4 flex flex-1 flex-col gap-4">
         <div>
           <label htmlFor="attr-name-input" className="block text-xs font-medium text-text">
             Name
@@ -219,7 +219,7 @@ export function AddAttributeForm({
           </Badge>
         ) : null}
 
-        <div className="flex justify-end">
+        <div className="mt-auto flex justify-end pt-2">
           <Button type="submit" disabled={!cleanBrand || mutation.isPending}>
             {mutation.isPending ? (
               <>

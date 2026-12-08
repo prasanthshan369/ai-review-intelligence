@@ -20,6 +20,7 @@ function makeJob(status: JobStatusResponse['status']): JobStatusResponse {
     error: null,
     created_at: '2026-12-07T00:00:00Z',
     finished_at: status === 'completed' ? '2026-12-07T00:00:10Z' : null,
+    is_demo: false,
   }
 }
 

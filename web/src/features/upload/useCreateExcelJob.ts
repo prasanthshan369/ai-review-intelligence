@@ -6,7 +6,8 @@ export function useCreateExcelJob() {
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
 
   const mutation = useMutation({
-    mutationFn: (file: File) => createExcelJob(file, (percent) => setUploadPercent(percent)),
+    mutationFn: ({ file, demo = false }: { file: File; demo?: boolean }) =>
+      createExcelJob(file, (percent) => setUploadPercent(percent), { demo }),
     onMutate: () => {
       setUploadPercent(0)
     },

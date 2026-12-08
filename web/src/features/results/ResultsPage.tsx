@@ -15,48 +15,10 @@ import { SentimentDonut } from '@/features/results/SentimentDonut'
 import { SummaryCards } from '@/features/results/SummaryCards'
 import { useJobResults } from '@/features/results/useJobResults'
 import { Card } from '@/shared/ui/Card'
+import { CenteredLoader } from '@/shared/ui/CenteredLoader'
+import { DemoDataBadge } from '@/shared/ui/DemoDataBadge'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 import { RetryableError } from '@/shared/ui/RetryableError'
-
-function ResultsSkeleton() {
-  return (
-    <div className="space-y-6" aria-label="Loading analysis results">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, idx) => (
-          <Card key={idx} padding="sm" className="animate-pulse space-y-3">
-            <div className="h-3 w-24 rounded bg-surface-muted" />
-            <div className="h-7 w-16 rounded bg-surface-muted" />
-          </Card>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="h-80 animate-pulse space-y-4 lg:col-span-5">
-          <div className="h-4 w-36 rounded bg-surface-muted" />
-          <div className="mx-auto h-44 w-44 rounded-full bg-surface-muted" />
-        </Card>
-        <Card className="h-80 animate-pulse space-y-4 lg:col-span-7">
-          <div className="h-4 w-48 rounded bg-surface-muted" />
-          <div className="space-y-3 pt-4">
-            <div className="h-5 w-4/5 rounded bg-surface-muted" />
-            <div className="h-5 w-3/4 rounded bg-surface-muted" />
-            <div className="h-5 w-2/3 rounded bg-surface-muted" />
-            <div className="h-5 w-1/2 rounded bg-surface-muted" />
-          </div>
-        </Card>
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="h-44 animate-pulse space-y-3">
-          <div className="h-4 w-36 rounded bg-surface-muted" />
-          <div className="h-10 w-full rounded bg-surface-muted" />
-        </Card>
-        <Card className="h-44 animate-pulse space-y-3">
-          <div className="h-4 w-36 rounded bg-surface-muted" />
-          <div className="h-10 w-full rounded bg-surface-muted" />
-        </Card>
-      </div>
-    </div>
-  )
-}
 
 export function ResultsPage() {
   const { jobId } = useParams<{ jobId: string }>()
@@ -112,11 +74,16 @@ export function ResultsPage() {
             Review Sentiment &amp; Attribute Intelligence Agent · Job{' '}
             <code
               title={jobId}
-              className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text"
+              className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text"
             >
               {shortJobId}
             </code>
           </p>
+          {statusQuery.data?.is_demo ? (
+            <div className="mt-2">
+              <DemoDataBadge />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-start gap-2">
@@ -165,11 +132,17 @@ export function ResultsPage() {
       {!jobId ? (
         <ErrorMessage error={{ message: 'Missing job ID' }} title="Unable to load results" />
       ) : statusQuery.isPending ? (
-        <ResultsSkeleton />
+        <CenteredLoader
+          label="Loading analysis results…"
+          ariaLabel="Loading analysis results"
+        />
       ) : statusQuery.isError || !isCompleted ? (
         <JobStatusCard jobId={jobId} />
       ) : resultsQuery.isPending ? (
-        <ResultsSkeleton />
+        <CenteredLoader
+          label="Loading analysis results…"
+          ariaLabel="Loading analysis results"
+        />
       ) : resultsQuery.isError ? (
         <RetryableError
           error={resultsQuery.error}

@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from 'react'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'md' | 'sm'
 
 interface ButtonProps extends ComponentPropsWithRef<'button'> {
@@ -12,6 +12,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-brand text-brand-foreground hover:bg-brand-hover',
   secondary: 'border border-border bg-surface text-text hover:bg-surface-muted',
   ghost: 'bg-transparent text-muted hover:bg-surface-muted hover:text-text',
+  danger: 'border border-danger/40 bg-danger/12 text-danger hover:bg-danger/20',
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

@@ -317,7 +317,7 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button disabled={busy} onClick={() => run({ type: 'reject', reason })}>
+                  <Button variant="danger" disabled={busy} onClick={() => run({ type: 'reject', reason })}>
                     Confirm reject
                   </Button>
                   <Button variant="secondary" disabled={busy} onClick={() => setMode('view')}>
@@ -343,7 +343,7 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
                   Edit &amp; approve
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="danger"
                   disabled={busy || !allowed.reject}
                   onClick={() => setMode('reject')}
                 >

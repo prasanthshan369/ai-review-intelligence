@@ -31,13 +31,22 @@ export function extractFilename(contentDisposition: unknown, fallback: string): 
   return filename || fallback
 }
 
+export interface CreateExcelJobOptions {
+  /** "Try with sample data": the backend runs the job on simulated AI, never Gemini. */
+  demo?: boolean
+}
+
 export function createExcelJob(
   file: File,
   onUploadProgress?: (percent: number) => void,
+  options: CreateExcelJobOptions = {},
 ): Promise<JobCreated> {
   return request(async () => {
     const formData = new FormData()
     formData.append('file', file)
+    if (options.demo) {
+      formData.append('demo', 'true')
+    }
 
     const { data } = await apiClient.post<JobCreated>('/review-intelligence/jobs/excel', formData, {
       onUploadProgress: onUploadProgress

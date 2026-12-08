@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Loader2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { ApprovalQueueTable } from '@/features/approvals/ApprovalQueueTable'
 import { PublishingHistoryTable } from '@/features/approvals/PublishingHistoryTable'
@@ -18,7 +17,8 @@ import { useResponseJob, useResponses } from '@/features/approvals/useResponses'
 import { RESPONSE_LIST_LIMIT } from '@/shared/api/responses'
 import type { ResponseItem } from '@/shared/api/types'
 import { Badge } from '@/shared/ui/Badge'
-import { Card } from '@/shared/ui/Card'
+import { DemoDataBadge } from '@/shared/ui/DemoDataBadge'
+import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 import { RetryableError } from '@/shared/ui/RetryableError'
 
@@ -30,12 +30,10 @@ function JobProgress({ jobId }: { jobId: string }) {
   const job = jobQuery.data
   if (!job || job.status === 'pending' || job.status === 'running') {
     return (
-      <Card padding="sm" className="flex items-center gap-3" role="status">
-        <Loader2 className="h-4 w-4 animate-spin text-brand" aria-hidden="true" />
-        <span className="text-sm text-text">
-          Generating replies{job ? ` for ${job.total} reviews` : ''}…
-        </span>
-      </Card>
+      <CenteredLoader
+        label={`Generating replies${job ? ` for ${job.total} reviews` : ''}…`}
+        hint="This may take a moment. Progress updates automatically."
+      />
     )
   }
   if (job.status === 'failed') {
@@ -102,7 +100,7 @@ export function ResponsesPage() {
             {jobId ? (
               <>
                 Reply job{' '}
-                <code title={jobId} className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text">
+                <code title={jobId} className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text">
                   {jobId.slice(0, 8)}
                 </code>
                 <Link to="/responses" className="text-brand underline-offset-2 hover:underline">
@@ -115,6 +113,7 @@ export function ResponsesPage() {
             <Badge variant="info" className="px-2 py-0.5">
               GBP publishing: Mock
             </Badge>
+            {jobQuery.data?.is_demo ? <DemoDataBadge /> : null}
           </p>
         </div>
         {jobId && jobReady ? <ResponseExcelButton jobId={jobId} /> : null}
@@ -123,9 +122,7 @@ export function ResponsesPage() {
       {jobId ? <JobProgress jobId={jobId} /> : null}
 
       {!jobReady ? null : responsesQuery.isPending ? (
-        <Card padding="sm" className="animate-pulse text-sm text-muted" aria-label="Loading responses">
-          Loading responses…
-        </Card>
+        <CenteredLoader label="Loading responses…" ariaLabel="Loading responses" />
       ) : responsesQuery.isError ? (
         <RetryableError
           error={responsesQuery.error}

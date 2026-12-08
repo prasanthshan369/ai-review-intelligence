@@ -13,6 +13,7 @@ import { useJobStatus } from '@/features/jobs/useJobStatus'
 import type { JobStatus } from '@/shared/api/types'
 import { Badge, type BadgeVariant } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Card'
+import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 import { RetryableError } from '@/shared/ui/RetryableError'
 
 interface JobStatusCardProps {
@@ -62,14 +63,7 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
   }, [isActive])
 
   if (isPending) {
-    return (
-      <Card>
-        <div className="flex items-center gap-2 text-sm text-muted">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Loading job status…
-        </div>
-      </Card>
-    )
+    return <CenteredLoader label="Loading job status…" />
   }
 
   if (isError) {
@@ -121,20 +115,26 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
       </dl>
 
       {job.status === 'pending' ? (
-        <div className="mt-5 flex items-center gap-2 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-text">
-          <Clock className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <span>
-            Job queued for {job.total} {reviewWord}…
-          </span>
+        <div className="mt-6">
+          <CenteredLoader
+            contained
+            icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+            iconClassName="bg-warning/15 text-warning"
+            label={`Job queued for ${job.total} ${reviewWord}…`}
+            hint="Waiting to start. Progress updates automatically."
+          />
         </div>
       ) : null}
 
       {job.status === 'running' ? (
-        <div className="mt-5 flex items-center gap-2 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-sm text-text">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-info" aria-hidden="true" />
-          <span>
-            Analyzing {job.total} {reviewWord}…
-          </span>
+        <div className="mt-6">
+          <CenteredLoader
+            contained
+            icon={<Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+            iconClassName="bg-info/15 text-info"
+            label={`Analyzing ${job.total} ${reviewWord}…`}
+            hint="Extracting sentiment, attributes, and evidence. Progress updates automatically."
+          />
         </div>
       ) : null}
 

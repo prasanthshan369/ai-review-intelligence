@@ -218,6 +218,10 @@
   .bg-surface tbody tr:nth-child(even) {
     background-color: color-mix(in srgb, var(--surface-text) 6%, transparent);
   }
+
+  .dark .bg-surface tbody tr:nth-child(even) {
+    background-color: color-mix(in srgb, var(--surface-text) 12%, transparent);
+  }
 }
 
 /* Page titles that sit on the bare page (not inside a card): a cobalt accent bar on the
@@ -226,4 +230,19 @@
   border-left: 4px solid #2b5be8;
   padding-left: 0.75rem;
   line-height: 1.2;
+}
+
+/* Button on the navy "How it works" banner: white with navy text/icon/border in both
+   themes, a faint cobalt-tinted hover and a white focus ring offset from the banner. */
+@utility hero-button {
+  background-color: #ffffff;
+  color: #050d2b;
+  border: 1px solid #050d2b;
+  &:hover {
+    background-color: #eef2fe;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
 }

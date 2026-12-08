@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { downloadJobExcel, extractFilename } from '@/shared/api/reviewIntelligence'
+import { createExcelJob, downloadJobExcel, extractFilename } from '@/shared/api/reviewIntelligence'
 import { apiClient } from '@/shared/api/client'
 
 describe('extractFilename', () => {
@@ -55,5 +55,22 @@ describe('downloadJobExcel', () => {
       responseType: 'blob',
     })
     expect(withoutHeader).toEqual({ blob, filename: 'review_intelligence_job-2.xlsx' })
+  })
+})
+
+describe('createExcelJob', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('adds demo=true only for sample-data uploads', async () => {
+    const spy = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { job_id: 'j' } })
+    const file = new File(['x'], 'r.xlsx')
+    await createExcelJob(file)
+    let form = spy.mock.calls[0][1] as FormData
+    expect(form.get('demo')).toBeNull()
+    await createExcelJob(file, undefined, { demo: true })
+    form = spy.mock.calls[1][1] as FormData
+    expect(form.get('demo')).toBe('true')
   })
 })

@@ -44,6 +44,7 @@ function job(status: JobStatusResponse['status']): JobStatusResponse {
     error: null,
     created_at: '2026-12-08T09:00:00Z',
     finished_at: null,
+    is_demo: false,
   }
 }
 
