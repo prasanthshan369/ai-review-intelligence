@@ -393,3 +393,18 @@ def test_history_search_can_exclude_one_review() -> None:
         assert len(everything) == 2
 
     _run(_test)
+
+
+def test_approved_examples_exclude_same_review_id() -> None:
+    async def _test(store: ResponseVectorStore) -> None:
+        approved = ApprovalStatus.Approved
+        await store.upsert(_stored(review_id="R201", approval_status=approved), A)
+        await store.upsert(_stored(review_id="R202", approval_status=approved), A_NEAR)
+
+        hits = await store.search_approved_examples(
+            A, brand_name="ABC Cafe", limit=5, exclude_review_id="R201"
+        )
+
+        assert [h.response.review_id for h in hits] == ["R202"]
+
+    _run(_test)

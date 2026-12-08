@@ -57,7 +57,7 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | Configuration prefix | `REVIEW_INTELLIGENCE_` | `RESPONSE_` |
 | API route prefix | `/review-intelligence/` | `/response/` (future) |
 | Code folder | `core/agents/review_intelligence/` | `core/agents/response_generator/` |
-| Status | Implemented | In progress (Steps 1–4 implemented) |
+| Status | Implemented | In progress (Steps 1–5 implemented) |
 
 - Agent 3 legacy compatibility: `/agent3/...` routes remain a deprecated alias hidden from OpenAPI, and `AGENT3_CONCURRENCY` is still read as a fallback for `REVIEW_INTELLIGENCE_CONCURRENCY`. Do not add new `agent3` identifiers.
 - Frozen contracts, never renamed: the persisted `jobs.type` value (`"agent3"`), DB tables and columns, Alembic revisions, Excel sheet names and Excel output column names.
@@ -74,7 +74,8 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | `core/agents/review_intelligence/` (`graph`, `runner`, `batch`) | Orchestration |
 | `core/embeddings/` | `Embedder` protocol, `GeminiEmbedder`, `FakeEmbedder` (Mock), `build_embedder` factory |
 | `core/agents/response_generator/` (`vector_store.py`, `uniqueness.py`) | Agent 4: Qdrant response history; uniqueness engine (brand/store/batch similarity, generic phrases) |
-| `core/agents/response_generator/prompts/`, `nodes/` | Agent 4 prompt text only; one LLM operation per file (guardrail judge) |
+| `core/agents/response_generator/prompts/`, `nodes/` | Agent 4 prompt text only; one operation per node file (guardrail judge, context) |
+| `core/agents/response_generator/language.py` | Agent 4 advisory reply-language hint (Unicode script + English stopwords) |
 | `core/guardrails/` | Agent 4 guardrail rules (pure regex/keywords) and outcome/approval decisions |
 | `core/validation/` | Pure checks (evidence) |
 | `core/aggregation/` | Pure batch calculations |

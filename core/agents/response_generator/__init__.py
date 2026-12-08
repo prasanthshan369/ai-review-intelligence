@@ -1,8 +1,13 @@
 from core.agents.response_generator.errors import (
     CollectionMismatchError,
+    ContextUnavailableError,
     InvalidPayloadError,
     InvalidVectorError,
     VectorStoreError,
+)
+from core.agents.response_generator.language import (
+    detect_language_hint,
+    resolve_target_language,
 )
 from core.agents.response_generator.uniqueness import (
     DEFAULT_GENERIC_PHRASES,
@@ -29,6 +34,7 @@ __all__ = [
     "HISTORY_STATUSES",
     "BatchMemory",
     "CollectionMismatchError",
+    "ContextUnavailableError",
     "InvalidPayloadError",
     "InvalidVectorError",
     "ResponseVectorStore",
@@ -39,7 +45,9 @@ __all__ = [
     "build_regeneration_feedback",
     "build_uniqueness_result",
     "cosine_similarity",
+    "detect_language_hint",
     "find_generic_phrases",
     "low_uniqueness_reason",
     "pick_best",
+    "resolve_target_language",
 ]

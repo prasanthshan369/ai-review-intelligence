@@ -17,6 +17,7 @@ from core.schemas import (
     AttributeAnalysisResult,
     AttributeDefinition,
     BatchAnalysisResponse,
+    LLMJudgeResult,
     ReviewAnalysis,
     ReviewInput,
     RowStatus,
@@ -166,3 +167,12 @@ def test_api_gemini_mode_without_key_stays_disabled() -> None:
     settings = Settings(llm_mode="gemini", gemini_api_key=SecretStr(""), database_url="")
 
     assert _build_review_intelligence_graph_if_configured(settings) is None
+
+
+def test_fake_llm_guardrail_judge_always_passes() -> None:
+    result = asyncio.run(
+        FakeStructuredLLM().generate_structured("any judge prompt", LLMJudgeResult)
+    )
+
+    assert result == LLMJudgeResult(passed=True, findings=[])
+

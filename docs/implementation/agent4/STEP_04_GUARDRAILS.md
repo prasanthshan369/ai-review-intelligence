@@ -94,7 +94,7 @@ No new dependencies and no new settings.
 - Regex is English-first with a few Tamil/Hindi terms. Other languages and paraphrases depend on the LLM judge.
 - Keyword rules can over-flag. For example, "court" in a negative food-court review is flagged as a legal complaint. This errs toward human review, which is the safe direction.
 - "We'll make sure …" is treated as an unauthorized commitment, as specified, even in friendly replies. That can cost an extra regeneration.
-- The judge prompt has not been run against real Gemini. `FakeStructuredLLM` (`LLM_MODE=fake`) does not support `LLMJudgeResult` yet, so the Step 7 fake mode will need it.
+- The judge prompt has not been run against real Gemini. `FakeStructuredLLM` (`LLM_MODE=fake`) does not support `LLMJudgeResult` yet, so the Step 7 fake mode will need it. *(Both addressed in Step 5: fake judge support added; live test passed once on `gemini-3.5-flash-lite`. See [STEP_05_CONTEXT.md](STEP_05_CONTEXT.md).)*
 - Not done yet: the reply generation prompt and node (Step 6), graph wiring and the attempt loop (Step 7), and persisting outcomes (Step 9).
 
 ## 11. Next step

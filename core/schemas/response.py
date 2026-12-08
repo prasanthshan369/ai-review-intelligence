@@ -1,7 +1,7 @@
 """Pydantic contracts for the Review Response Intelligence Agent (PDF Agent 4)."""
 
 from datetime import datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -19,8 +19,11 @@ from core.schemas.review import ReviewInput
 
 # Upper bound kept in line with GBP's documented 4096-character reply limit (not live-verified).
 MAX_RESPONSE_CHARS = 4096
+# Prior replies quoted in the generation prompt are capped to keep the prompt small.
+MAX_CONTEXT_EXAMPLE_CHARS = 500
 
 _STRICT = ConfigDict(extra="forbid", str_strip_whitespace=True)
+_ContextText = Annotated[str, Field(min_length=1, max_length=MAX_CONTEXT_EXAMPLE_CHARS)]
 
 
 class BrandVoice(BaseModel):
@@ -154,6 +157,37 @@ class ApprovalDecision(BaseModel):
             raise ValueError("a response cannot both require approval and be auto-approved")
         if self.approval_required and not self.reasons:
             raise ValueError("reasons are required when approval_required is true")
+        return self
+
+
+class ResponseContext(BaseModel):
+    """Everything the reply generator needs for one review (PDF D prompt INPUT)."""
+
+    model_config = _STRICT
+
+    review: ReviewInput
+    brand_voice: BrandVoice
+    # Agent 3 fields, reused as-is: Agent 4 makes no second analysis call.
+    sentiment: Sentiment
+    customer_experience: str = Field(..., min_length=1)
+    positive_aspects: list[str] = Field(default_factory=list)
+    negative_aspects: list[str] = Field(default_factory=list)
+    key_topics: list[str] = Field(default_factory=list)
+    complaint_categories: list[str] = Field(default_factory=list)
+    customer_intent: str = Field(..., min_length=1)
+    # None: reply in the review's own language and script.
+    target_language: str | None = None
+    refund_requested: bool = False
+    review_findings: list[GuardrailFinding] = Field(default_factory=list)
+    # Brand replies to similar reviews, shown so the generator avoids repeating them.
+    previous_responses: list[_ContextText] = Field(default_factory=list)
+    # Approved replies, shown as style reference only, never to copy.
+    approved_examples: list[_ContextText] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_brand(self) -> Self:
+        if self.review.brand_name != self.brand_voice.brand_name:
+            raise ValueError("brand_voice.brand_name must match review.brand_name")
         return self
 
 

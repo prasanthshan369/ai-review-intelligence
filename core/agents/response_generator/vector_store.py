@@ -183,11 +183,20 @@ class ResponseVectorStore:
         )
 
     async def search_approved_examples(
-        self, vector: Sequence[float], *, brand_name: str, limit: int
+        self,
+        vector: Sequence[float],
+        *,
+        brand_name: str,
+        limit: int,
+        exclude_review_id: str | None = None,
     ) -> list[SimilarityHit]:
         """Approved responses of the brand, for the prompt's "Previous Responses" (PDF D)."""
         return await self._search(
-            vector, brand_name=brand_name, statuses=EXAMPLE_STATUSES, limit=limit
+            vector,
+            brand_name=brand_name,
+            statuses=EXAMPLE_STATUSES,
+            limit=limit,
+            exclude_review_id=exclude_review_id,
         )
 
     async def close(self) -> None:

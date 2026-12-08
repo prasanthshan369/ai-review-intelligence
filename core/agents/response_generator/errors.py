@@ -12,3 +12,7 @@ class InvalidVectorError(VectorStoreError):
 
 class InvalidPayloadError(VectorStoreError):
     """Raised when a stored Qdrant payload does not match the `StoredResponse` contract."""
+
+
+class ContextUnavailableError(Exception):
+    """Raised when a reply context cannot be built, e.g. the Agent 3 analysis failed (M6)."""

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from core.llm.errors import LLMResponseError
 from core.schemas.analysis import AttributeAnalysisResult, AttributeSentiment, ReviewAnalysis
 from core.schemas.enums import Sentiment
+from core.schemas.response import LLMJudgeResult
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -38,6 +39,9 @@ _ATTRIBUTE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "portion_size": ("portion",),
     "valet_parking": ("parking", "valet"),
 }
+
+# Mock: the fake judge never flags; review-side and reply-side regex rules still apply.
+MOCK_JUDGE_RESULT = LLMJudgeResult(passed=True, findings=[])
 
 MOCK_ANALYSIS_NOTE = "Mock result (LLM_MODE=fake): keyword and star-rating heuristic, not Gemini."
 
@@ -171,6 +175,7 @@ class FakeStructuredLLM:
     """Deterministic, network-free `StructuredLLM` for UI/dev testing (LLM_MODE=fake).
 
     Results are mock heuristics parsed from the Agent 3 prompts, never Gemini output.
+    The Agent 4 guardrail judge always passes (`MOCK_JUDGE_RESULT`).
     """
 
     async def generate_structured(
@@ -186,6 +191,8 @@ class FakeStructuredLLM:
             result = _build_review_analysis(prompt)
         elif response_model is AttributeAnalysisResult:
             result = _build_attribute_result(prompt)
+        elif response_model is LLMJudgeResult:
+            result = MOCK_JUDGE_RESULT
         else:
             raise LLMResponseError(
                 f"Fake LLM does not support response model {response_model.__name__}"
