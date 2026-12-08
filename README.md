@@ -249,10 +249,12 @@ npm test
 | `FakeEmbedder` (`RESPONSE_EMBEDDING_PROVIDER=fake`) | Mock (dev/tests only) | Hashed bag-of-words, not semantic |
 | Agent 4 uniqueness engine | Implemented | Brand/store/batch similarity, generic phrases, regeneration feedback, best-attempt pick; unit-tested with `FakeEmbedder` + Qdrant `:memory:` |
 | Agent 4 guardrail rules | Implemented | `core/guardrails/rules.py`: review-side + reply-side regex/keyword checks (English-first, a few Tamil/Hindi terms); outcome + approval decision; unit-tested |
-| Agent 4 LLM guardrail judge | Implemented | `nodes/guardrail_judge.py`; unit-tested with a fake `StructuredLLM`; live test `test_guardrail_judge_live.py` passed once on `gemini-3.5-flash-lite` (2 calls; flagged the refund promise); default `gemini-3.8-flash` `Not live-tested`; judge failure routes to human approval |
+| Agent 4 LLM guardrail judge | Implemented | `nodes/guardrail_judge.py`; unit-tested with a fake `StructuredLLM`; live test `test_guardrail_judge_live.py` passed once on `gemini-3.5-flash-lite` (2 calls; flagged the refund promise); Step 6 drops review-only Legal/Medical/Financial judge findings (not re-run live); default `gemini-3.8-flash` `Not live-tested`; judge failure routes to human approval |
 | Agent 4 context node | Implemented | `nodes/context.py` + `language.py`: Agent 3 fields, refund hint, review findings, advisory language hint, brand history/approved examples from Qdrant; unit-tested with `FakeEmbedder` + Qdrant `:memory:` |
 | Fake guardrail judge (`LLM_MODE=fake`) | Mock | `FakeStructuredLLM` returns `LLMJudgeResult(passed=True)`; regex guardrails still apply |
-| Agent 4 generation, graph, approval workflow, publish | Pending | Steps 6–11 |
+| Agent 4 generation node | Implemented | `prompts/reply_generation.py` (PDF §D sections) + `nodes/generate_reply.py` + `feedback.py`; unit-tested with fake LLMs; live test `test_reply_generation_live.py` passed once on `gemini-3.5-flash-lite` (2 calls; Tamil reply contained one Bengali-script word and an improvement commitment); default `gemini-3.8-flash` `Not live-tested` |
+| Fake reply generation (`LLM_MODE=fake`) | Mock | Hash-picked English sentences; regeneration always returns a different reply |
+| Agent 4 graph, approval workflow, publish | Pending | Steps 7–11 |
 
 ## Known Limitations
 

@@ -5,6 +5,8 @@
 - LLM guardrail judge: **Implemented**, **Not live-tested** (unit-tested with a fake `StructuredLLM`).
 - Wiring into the generate/regenerate loop: **Pending** (Steps 6–7).
 
+*Step 6 update: the judge judges only the reply. Legal, Medical and Financial Complaint findings from the judge are dropped, because review rules own them (see [20-response-generation.md](20-response-generation.md#judge-fix-step-4-code)).*
+
 Guardrails are separate from uniqueness. Uniqueness asks whether the reply is *too similar* to earlier ones (embeddings). Guardrails ask whether the reply is *safe and appropriate* (regex rules plus an optional LLM judge).
 
 ## Two checks

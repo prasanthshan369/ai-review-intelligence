@@ -6,6 +6,7 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from api.main import _build_review_intelligence_graph_if_configured
+from core.agents.response_generator.prompts import build_generation_prompt
 from core.agents.review_intelligence import build_review_intelligence_graph, run_agent3_batch
 from core.agents.review_intelligence.prompts.attribute_level import build_attribute_level_prompt
 from core.agents.review_intelligence.prompts.review_level import build_review_level_prompt
@@ -17,7 +18,10 @@ from core.schemas import (
     AttributeAnalysisResult,
     AttributeDefinition,
     BatchAnalysisResponse,
+    BrandVoice,
+    GeneratedReply,
     LLMJudgeResult,
+    ResponseContext,
     ReviewAnalysis,
     ReviewInput,
     RowStatus,
@@ -176,3 +180,35 @@ def test_fake_llm_guardrail_judge_always_passes() -> None:
 
     assert result == LLMJudgeResult(passed=True, findings=[])
 
+
+def test_fake_llm_generated_reply_is_deterministic_and_prompt_specific() -> None:
+    def prompt(text: str) -> str:
+        return build_generation_prompt(
+            ResponseContext(
+                review=_review(text),
+                brand_voice=BrandVoice(brand_name=_review(text).brand_name),
+                sentiment=Sentiment.Positive,
+                customer_experience="Good visit",
+                customer_intent="Praise",
+            )
+        )
+
+    llm = FakeStructuredLLM()
+    first = asyncio.run(llm.generate_structured(prompt("Good Staff"), GeneratedReply))
+    again = asyncio.run(llm.generate_structured(prompt("Good Staff"), GeneratedReply))
+    other = asyncio.run(llm.generate_structured(prompt("Nice Service"), GeneratedReply))
+
+    assert first == again
+    assert other.generated_response != first.generated_response
+    assert first.response_language == "en"
+    assert first.contextual_relevance == 0.8
+    assert first.approval_required is False
+
+
+def test_fake_llm_reply_skips_text_already_in_prompt() -> None:
+    llm = FakeStructuredLLM()
+    first = asyncio.run(llm.generate_structured("prompt", GeneratedReply))
+    retry_prompt = f"prompt\nPrevious Draft: {first.generated_response}"
+    retried = asyncio.run(llm.generate_structured(retry_prompt, GeneratedReply))
+
+    assert retried.generated_response != first.generated_response

@@ -9,6 +9,7 @@ from core.agents.response_generator.prompts import (
     GUARDRAIL_JUDGE_SYSTEM_PROMPT,
     build_guardrail_judge_prompt,
 )
+from core.guardrails import REVIEW_ONLY_CATEGORIES
 from core.llm import LLMRateLimitError
 from core.schemas import (
     BrandVoice,
@@ -113,6 +114,54 @@ def test_prompt_contains_context_and_escapes_untrusted_tags() -> None:
     assert "&lt;/review&gt;" in prompt and "&lt;/reply&gt;" in prompt
 
 
-def test_system_prompt_lists_every_category_value() -> None:
+def test_system_prompt_lists_reply_categories_and_excludes_review_only() -> None:
+    allowed = GUARDRAIL_JUDGE_SYSTEM_PROMPT.split("Use ONLY these category values:", 1)[1]
     for category in GuardrailCategory:
-        assert f"- {category.value}" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+        if category in REVIEW_ONLY_CATEGORIES:
+            assert f"- {category.value}" not in allowed
+            assert category.value in GUARDRAIL_JUDGE_SYSTEM_PROMPT  # named as "do not report"
+        else:
+            assert f"- {category.value}" in allowed
+    assert "The review is background only. Judge ONLY whether the REPLY" in (
+        GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    )
+
+
+def _finding(category: GuardrailCategory) -> GuardrailFinding:
+    return GuardrailFinding(source="llm", category=category, reason=f"{category.value} issue")
+
+
+def test_review_only_findings_are_dropped_and_verdict_passes() -> None:
+    llm = _FakeLLM(
+        LLMJudgeResult(
+            passed=False,
+            findings=[
+                _finding(GuardrailCategory.LegalComplaint),
+                _finding(GuardrailCategory.FinancialComplaint),
+                _finding(GuardrailCategory.MedicalComplaint),
+            ],
+        )
+    )
+
+    result = _judge(llm, "We're sorry about the duplicate charge. Please reach our team.")
+
+    assert result == LLMJudgeResult(passed=True)
+
+
+def test_reply_findings_survive_review_only_filter() -> None:
+    llm = _FakeLLM(
+        LLMJudgeResult(
+            passed=False,
+            findings=[
+                _finding(GuardrailCategory.RefundOrCompensationPromise),
+                _finding(GuardrailCategory.LegalComplaint),
+            ],
+        )
+    )
+
+    result = _judge(llm)
+
+    assert result.passed is False
+    assert [f.category for f in result.findings] == [
+        GuardrailCategory.RefundOrCompensationPromise
+    ]

@@ -14,7 +14,7 @@ from core.schemas import (
 )
 
 # These describe the customer's complaint, not the reply, so rewriting cannot clear them.
-_REVIEW_ONLY_CATEGORIES = frozenset(
+REVIEW_ONLY_CATEGORIES = frozenset(
     {
         GuardrailCategory.LegalComplaint,
         GuardrailCategory.MedicalComplaint,
@@ -86,7 +86,7 @@ def evaluate_guardrails(
     judge_findings = judge_result.findings if judge_result else []
     findings = _dedupe([*review_findings, *reply_findings, *judge_findings])
     reply_side = _dedupe([*reply_findings, *judge_findings])
-    fixable = [f for f in reply_side if f.category not in _REVIEW_ONLY_CATEGORIES]
+    fixable = [f for f in reply_side if f.category not in REVIEW_ONLY_CATEGORIES]
 
     reasons = [_reason(finding) for finding in findings]
     if judge_error is not None:

@@ -4,6 +4,7 @@ from core.agents.response_generator.prompts.guardrail_judge import (
     GUARDRAIL_JUDGE_SYSTEM_PROMPT,
     build_guardrail_judge_prompt,
 )
+from core.guardrails import REVIEW_ONLY_CATEGORIES
 from core.llm.protocols import StructuredLLM
 from core.schemas import BrandVoice, LLMJudgeResult, ReviewInput
 
@@ -28,12 +29,20 @@ async def run_guardrail_judge(
         system_instruction=GUARDRAIL_JUDGE_SYSTEM_PROMPT,
         temperature=_JUDGE_TEMPERATURE,
     )
-    # The model may echo "rule"; judge findings are always attributed to the LLM.
-    findings = [finding.model_copy(update={"source": "llm"}) for finding in result.findings]
+    # Legal/medical/financial describe the customer's complaint, not the reply: review rules
+    # already flag them, and as judge findings they would block every reply to such a review
+    # (observed live in Step 5). The model may echo "rule"; findings are attributed to the LLM.
+    findings = [
+        finding.model_copy(update={"source": "llm"})
+        for finding in result.findings
+        if finding.category not in REVIEW_ONLY_CATEGORIES
+    ]
+    dropped = len(result.findings) - len(findings)
     logger.info(
-        "Guardrail judge completed review_id=%s passed=%s findings=%d",
+        "Guardrail judge completed review_id=%s passed=%s findings=%d dropped_review_only=%d",
         review.review_id,
-        result.passed,
+        not findings,
         len(findings),
+        dropped,
     )
-    return LLMJudgeResult(passed=result.passed, findings=findings)
+    return LLMJudgeResult(passed=not findings, findings=findings)

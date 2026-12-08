@@ -1,3 +1,4 @@
+import hashlib
 import re
 from typing import TypeVar
 
@@ -6,7 +7,7 @@ from pydantic import BaseModel
 from core.llm.errors import LLMResponseError
 from core.schemas.analysis import AttributeAnalysisResult, AttributeSentiment, ReviewAnalysis
 from core.schemas.enums import Sentiment
-from core.schemas.response import LLMJudgeResult
+from core.schemas.response import GeneratedReply, LLMJudgeResult
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -42,6 +43,27 @@ _ATTRIBUTE_KEYWORDS: dict[str, tuple[str, ...]] = {
 
 # Mock: the fake judge never flags; review-side and reply-side regex rules still apply.
 MOCK_JUDGE_RESULT = LLMJudgeResult(passed=True, findings=[])
+
+# Mock reply parts: picked by prompt hash, so different prompts give different replies.
+_REPLY_OPENINGS = (
+    "It was a pleasure to read about your visit.",
+    "Your note made our day.",
+    "We're glad you took a moment to tell us about your visit.",
+    "Hearing about your experience means a lot to us.",
+)
+_REPLY_MIDDLES = (
+    "Our team will be pleased to hear what you shared.",
+    "We take every detail you mentioned seriously.",
+    "Comments like yours help us keep improving.",
+    "We have passed your words on to the people who served you.",
+)
+_REPLY_CLOSINGS = (
+    "We hope to welcome you again soon.",
+    "Looking forward to your next visit.",
+    "Please drop by again whenever you can.",
+    "Until next time!",
+)
+_REPLY_COMBINATIONS = len(_REPLY_OPENINGS) * len(_REPLY_MIDDLES) * len(_REPLY_CLOSINGS)
 
 MOCK_ANALYSIS_NOTE = "Mock result (LLM_MODE=fake): keyword and star-rating heuristic, not Gemini."
 
@@ -136,6 +158,29 @@ def _build_review_analysis(prompt: str) -> ReviewAnalysis:
     )
 
 
+def _mock_reply_text(index: int) -> str:
+    rest, opening = divmod(index % _REPLY_COMBINATIONS, len(_REPLY_OPENINGS))
+    closing, middle = divmod(rest, len(_REPLY_MIDDLES))
+    return f"{_REPLY_OPENINGS[opening]} {_REPLY_MIDDLES[middle]} {_REPLY_CLOSINGS[closing]}"
+
+
+def _build_generated_reply(prompt: str) -> GeneratedReply:
+    """Mock reply chosen by sha256(prompt); skips texts already quoted in the prompt, so a
+    regeneration prompt (which quotes the previous draft) always gets a new reply."""
+    start = int.from_bytes(hashlib.sha256(prompt.encode("utf-8")).digest()[:8], "big")
+    text = _mock_reply_text(start)
+    for offset in range(_REPLY_COMBINATIONS):
+        text = _mock_reply_text(start + offset)
+        if text not in prompt:
+            break
+    return GeneratedReply(
+        generated_response=text,
+        response_language="en",
+        contextual_relevance=0.8,
+        approval_required=False,
+    )
+
+
 def _build_attribute_result(prompt: str) -> AttributeAnalysisResult:
     review_text = _extract_review_text(prompt)
     star_rating = _extract_star_rating(prompt)
@@ -175,7 +220,8 @@ class FakeStructuredLLM:
     """Deterministic, network-free `StructuredLLM` for UI/dev testing (LLM_MODE=fake).
 
     Results are mock heuristics parsed from the Agent 3 prompts, never Gemini output.
-    The Agent 4 guardrail judge always passes (`MOCK_JUDGE_RESULT`).
+    The Agent 4 guardrail judge always passes (`MOCK_JUDGE_RESULT`); Agent 4 replies are
+    hash-picked mock sentences, not Gemini output.
     """
 
     async def generate_structured(
@@ -191,6 +237,8 @@ class FakeStructuredLLM:
             result = _build_review_analysis(prompt)
         elif response_model is AttributeAnalysisResult:
             result = _build_attribute_result(prompt)
+        elif response_model is GeneratedReply:
+            result = _build_generated_reply(prompt)
         elif response_model is LLMJudgeResult:
             result = MOCK_JUDGE_RESULT
         else:

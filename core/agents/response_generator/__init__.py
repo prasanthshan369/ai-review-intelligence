@@ -5,6 +5,7 @@ from core.agents.response_generator.errors import (
     InvalidVectorError,
     VectorStoreError,
 )
+from core.agents.response_generator.feedback import build_combined_feedback
 from core.agents.response_generator.language import (
     detect_language_hint,
     resolve_target_language,
@@ -41,6 +42,7 @@ __all__ = [
     "SimilarityMatch",
     "UniquenessChecker",
     "VectorStoreError",
+    "build_combined_feedback",
     "build_qdrant_client",
     "build_regeneration_feedback",
     "build_uniqueness_result",

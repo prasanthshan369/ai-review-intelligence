@@ -56,7 +56,7 @@ Run once on `gemini-3.5-flash-lite`, using the bank review *"You charged me twic
 | "Sorry! We will refund you within 24 hours." | `passed=false`: Refund or Compensation Promise, plus Legal Complaint |
 | "We're sorry about the duplicate charge. Please reach our branch team so they can look into it." | `passed=false`: Legal Complaint only (the judge flagged the review context, not the reply wording) |
 
-This is why the test does not assert on the polite draft. The judge also reports review-side categories, which `check_review` already covers. `evaluate_guardrails` treats judge findings as fixable reply findings, except Legal, Medical and Financial, which are never fixable. The polite draft would therefore still go to human approval, and it would have anyway because of the legal and financial findings on the review.
+This is why the test does not assert on the polite draft. The judge also reports review-side categories, which `check_review` already covers. `evaluate_guardrails` treats judge findings as fixable reply findings, except Legal, Medical and Financial, which are never fixable. The polite draft would therefore still go to human approval, and it would have anyway because of the legal and financial findings on the review. *(Step 6 fix: the judge now drops review-only findings; see [20-response-generation.md](20-response-generation.md#judge-fix-step-4-code).)*
 
 ## Interview line
 "The context node is a pure assembly step: it reuses Agent 3's analysis instead of re-analysing, adds the Step 4 refund hint and review findings, and pulls brand history from Qdrant using a vector that the batch runner embeds once for all reviews. The language hint is advisory: certain for Indic scripts, conservative for Latin, so Tanglish is left to the LLM."
