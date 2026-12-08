@@ -10,6 +10,7 @@ from fastapi import (
     Body,
     Depends,
     File,
+    Form,
     HTTPException,
     Response,
     UploadFile,
@@ -20,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_base_catalog, get_db, get_graph, get_settings
 from api.schemas import JobCreated, JobResultsResponse, JobStatusResponse
+from api.services.demo import build_demo_review_graph, demo_input_name
 from api.services.review_intelligence_jobs import (
     JobNotCompletedError,
     JobNotFoundError,
@@ -70,8 +72,13 @@ async def create_job_from_excel(
     graph: Annotated[ReviewIntelligenceGraph, Depends(get_graph)],
     base_catalog: Annotated[AttributeCatalog, Depends(get_base_catalog)],
     file: Annotated[UploadFile, File(...)],
+    demo: Annotated[bool, Form()] = False,
 ) -> JobCreated:
-    """Upload a `.xlsx` review file, validate rows, and start an Agent 3 job."""
+    """Upload a `.xlsx` review file, validate rows, and start an Agent 3 job.
+
+    `demo=true` (the UI's "Try with sample data") runs the job on simulated AI (fake LLM)
+    and never calls Gemini; normal uploads are unchanged.
+    """
     try:
         safe_filename = Path((file.filename or "").strip()).name
         if Path(safe_filename).suffix.lower() != ".xlsx":
@@ -119,10 +126,10 @@ async def create_job_from_excel(
         background_tasks,
         session,
         settings,
-        graph,
+        build_demo_review_graph(settings) if demo else graph,
         base_catalog,
         read_result.reviews,
-        safe_filename,
+        demo_input_name(safe_filename) if demo else safe_filename,
     )
     return JobCreated(
         job_id=job_id,

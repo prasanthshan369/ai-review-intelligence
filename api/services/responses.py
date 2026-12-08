@@ -17,7 +17,7 @@ from api.db.job_repository import (
     finish_job_with_counts,
     mark_job_running,
 )
-from api.db.models import Job, JobStatus
+from api.db.models import Job, JobStatus, ResponseRecord
 from api.db.response_repository import (
     get_brand_voice,
     list_responses,
@@ -31,6 +31,7 @@ from api.db.response_repository import (
 )
 from api.db.session import get_session_factory, session_scope
 from api.schemas import ResponseItem, ResponseJobResults
+from api.services.demo import demo_input_name, is_demo_input
 from api.services.review_intelligence_jobs import JobNotCompletedError, JobNotFoundError
 from core.agents.response_generator import (
     ResponseApprovalActions,
@@ -42,7 +43,9 @@ from core.agents.response_generator import (
     run_response_batch,
 )
 from core.config import Settings
+from core.embeddings import FakeEmbedder
 from core.excel import write_response_excel
+from core.llm import FakeStructuredLLM
 from core.publishing import MockGBPPublisher, Publisher
 from core.schemas import (
     ApprovalStatus,
@@ -81,6 +84,22 @@ class ResponseRuntime:
     deps: ResponseDependencies
     publisher: Publisher
     settings: Settings
+
+    def simulated(self) -> "ResponseRuntime":
+        """Same store and publisher, but fake LLM and fake embeddings (demo jobs only).
+
+        Fake vectors share the collection's dimensions; demo data uses its own fictional
+        brand, and history search is brand-scoped, so they never meet real replies.
+        """
+        return ResponseRuntime(
+            deps=ResponseDependencies(
+                llm=FakeStructuredLLM(),
+                embedder=FakeEmbedder(self.settings.response_embedding_dimensions),
+                store=self.deps.store,
+            ),
+            publisher=self.publisher,
+            settings=self.settings,
+        )
 
     def actions(self) -> ResponseApprovalActions:
         return ResponseApprovalActions(
@@ -122,8 +141,8 @@ def _require_completed(session: Session, job_id: uuid.UUID, job_type: str) -> Jo
 
 def _select_source(
     session: Session, source_job_id: uuid.UUID, settings: Settings
-) -> tuple[list[ReviewInput], BatchAnalysisResponse, list[str]]:
-    _require_completed(session, source_job_id, REVIEW_INTELLIGENCE_JOB_TYPE)
+) -> tuple[list[ReviewInput], BatchAnalysisResponse, list[str], bool]:
+    source = _require_completed(session, source_job_id, REVIEW_INTELLIGENCE_JOB_TYPE)
     reviews, analysis = load_batch_for_export(
         session, source_job_id, recurring_min_mentions=settings.recurring_min_mentions
     )
@@ -131,20 +150,28 @@ def _select_source(
     keep = [review for review in reviews if review.review_id not in published]
     if not keep:
         raise NothingToRespondError("No reviews to respond to (all replies already Published)")
-    return keep, analysis, sorted(published)
+    return keep, analysis, sorted(published), is_demo_input(source.input_filename)
 
 
 def start_response_job(
     session: Session, source_job_id: uuid.UUID, settings: Settings
-) -> tuple[uuid.UUID, list[ResponseRequest], list[str]]:
-    """Create a committed pending Agent 4 job; returns (job id, requests, skipped review ids)."""
-    reviews, analysis, skipped = _select_source(session, source_job_id, settings)
+) -> tuple[uuid.UUID, list[ResponseRequest], list[str], bool]:
+    """Create a committed pending Agent 4 job.
+
+    Returns (job id, requests, skipped review ids, is_demo); a demo source job makes a demo
+    reply job.
+    """
+    reviews, analysis, skipped, is_demo = _select_source(session, source_job_id, settings)
     voices = load_brand_voices(session, [review.brand_name for review in reviews])
     requests = build_response_requests(reviews, analysis, voices)
     job = create_job(
         session,
         job_type=RESPONSE_JOB_TYPE,
-        input_filename=f"review_intelligence_job:{source_job_id}",
+        input_filename=(
+            demo_input_name(f"review_intelligence_job:{source_job_id}")
+            if is_demo
+            else f"review_intelligence_job:{source_job_id}"
+        ),
         total=len(requests),
     )
     job_id = job.id
@@ -157,7 +184,7 @@ def start_response_job(
         len(requests),
         len(skipped),
     )
-    return job_id, requests, skipped
+    return job_id, requests, skipped, is_demo
 
 
 async def enqueue_response_job(
@@ -168,14 +195,14 @@ async def enqueue_response_job(
 ) -> tuple[uuid.UUID, int, list[str]]:
     """Persist a pending Agent 4 job and schedule it; returns (job id, accepted, skipped)."""
     settings = runtime.settings
-    job_id, requests, skipped = await run_in_threadpool(
+    job_id, requests, skipped, is_demo = await run_in_threadpool(
         start_response_job, session, source_job_id, settings
     )
     background_tasks.add_task(
         run_response_job,
         job_id,
         requests,
-        runtime,
+        runtime.simulated() if is_demo else runtime,
         get_session_factory(settings.database_url),
     )
     return job_id, len(requests), skipped
@@ -326,6 +353,14 @@ async def reject_response(
     return await run_in_threadpool(_save, session, response_id, rejected)
 
 
+def _is_demo_response(session: Session, response_id: uuid.UUID) -> bool:
+    record = session.get(ResponseRecord, response_id)
+    if record is None or record.job_id is None:
+        return False
+    job = session.get(Job, record.job_id)
+    return job is not None and is_demo_input(job.input_filename)
+
+
 async def edit_response(
     session: Session, runtime: ResponseRuntime, response_id: uuid.UUID, text: str
 ) -> ResponseItem:
@@ -339,7 +374,10 @@ async def edit_response(
         analysis=row.analysis,
         brand_voice=voice or BrandVoice(brand_name=row.review.brand_name),
     )
-    edited = await runtime.actions().edit(row.output, request, text=text)
+    # Edits to demo replies re-embed with the fake embedder, like the job that made them.
+    is_demo = await run_in_threadpool(_is_demo_response, session, response_id)
+    active = runtime.simulated() if is_demo else runtime
+    edited = await active.actions().edit(row.output, request, text=text)
     return await run_in_threadpool(_save, session, response_id, edited)
 
 

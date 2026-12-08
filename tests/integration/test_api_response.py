@@ -280,3 +280,95 @@ def test_error_status_codes(client: TestClient, db_url: str) -> None:
     ).status_code == 409
     # An Agent 3 job id is not an Agent 4 job.
     assert client.get(f"/response/jobs/{running_id}").status_code == 404
+
+
+_XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class _LiveModelCalled(AssertionError):
+    pass
+
+
+class _NoLiveLLM:
+    """Stands in for Gemini: any call fails the test (demo jobs must never reach it)."""
+
+    async def generate_structured(self, *_args: object, **_kwargs: object) -> object:
+        raise _LiveModelCalled("live LLM called for a demo job")
+
+
+class _NoLiveEmbedder(FakeEmbedder):
+    async def embed(self, texts: Any) -> list[list[float]]:
+        raise _LiveModelCalled("live embedder called for a demo job")
+
+
+def test_sample_data_demo_flow_never_uses_live_models(db_url: str, tmp_path: Path) -> None:
+    from api.dependencies import get_graph
+    from scripts.make_sample_input import build_sample_workbook
+
+    with get_session(db_url) as session:
+        session.execute(Review.__table__.delete())
+        session.execute(Job.__table__.delete())
+        session.execute(Brand.__table__.delete())
+    settings = _settings(db_url)
+    store = ResponseVectorStore(
+        AsyncQdrantClient(location=":memory:"), collection_name="responses", dimensions=DIMS
+    )
+    live_runtime = ResponseRuntime(
+        deps=ResponseDependencies(
+            llm=_NoLiveLLM(),  # type: ignore[arg-type]
+            embedder=_NoLiveEmbedder(DIMS),
+            store=store,
+        ),
+        publisher=MockGBPPublisher(),
+        settings=settings,
+    )
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_response_runtime] = lambda: live_runtime
+    app.dependency_overrides[require_demo_auth] = lambda: None
+    # The "live" Agent 3 graph must not be used either.
+    from core.agents.review_intelligence import build_review_intelligence_graph
+
+    app.dependency_overrides[get_graph] = lambda: build_review_intelligence_graph(
+        _NoLiveLLM()  # type: ignore[arg-type]
+    )
+    client = TestClient(app)
+
+    rows = [
+        [
+            "DM-1", "loc_demo", "Demo Cafe", "Demo Cafe", "Restaurant / Hotel",
+            "The staff were friendly and the coffee was great.", 5, "Asha", None, None,
+        ],
+        [
+            "DM-2", "loc_demo", "Demo Cafe", "Demo Cafe", "Restaurant / Hotel",
+            "I was charged twice. Refund it or I will go to the consumer forum.", 1, "Ravi",
+            None, None,
+        ],
+    ]
+    workbook = tmp_path / "sample_reviews.xlsx"
+    build_sample_workbook(workbook, rows)
+    upload = client.post(
+        "/review-intelligence/jobs/excel",
+        files={"file": ("sample_reviews.xlsx", workbook.read_bytes(), _XLSX_TYPE)},
+        data={"demo": "true"},
+    )
+    assert upload.status_code == 202, upload.text
+    source_id = upload.json()["job_id"]
+    status = client.get(f"/review-intelligence/jobs/{source_id}").json()
+    assert status["status"] == "completed" and status["is_demo"] is True
+
+    created = client.post("/response/jobs", json={"review_intelligence_job_id": source_id})
+    assert created.status_code == 202, created.text
+    reply_job = client.get(f"/response/jobs/{created.json()['job_id']}").json()
+    assert reply_job["status"] == "completed", reply_job
+    assert reply_job["is_demo"] is True
+
+    items = client.get(
+        "/response/responses", params={"job_id": created.json()["job_id"]}
+    ).json()
+    assert len(items) == 2 and all(item["status"] == "Success" for item in items)
+    edited = client.patch(
+        f"/response/responses/{items[0]['id']}",
+        json={"generated_response": "Thank you for visiting Demo Cafe, glad you enjoyed it."},
+    )
+    assert edited.status_code == 200, edited.text

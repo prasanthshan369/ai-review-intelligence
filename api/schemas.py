@@ -5,6 +5,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.db.models import Job, JobStatus
+from api.services.demo import is_demo_input
 from core.schemas.attributes import AttributeDefinition
 from core.schemas.excel_rows import RowError
 from core.schemas.output import BatchAnalysisResponse
@@ -36,6 +37,8 @@ class JobStatusResponse(BaseModel):
     error: str | None = None
     created_at: datetime
     finished_at: datetime | None = None
+    # True for "Try with sample data" jobs: simulated AI results, no live model.
+    is_demo: bool = False
 
     @classmethod
     def from_job(cls, job: Job) -> Self:
@@ -50,6 +53,7 @@ class JobStatusResponse(BaseModel):
             error=job.error,
             created_at=job.created_at,
             finished_at=job.finished_at,
+            is_demo=is_demo_input(job.input_filename),
         )
 
 
