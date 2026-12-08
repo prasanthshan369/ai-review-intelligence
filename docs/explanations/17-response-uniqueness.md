@@ -4,7 +4,7 @@
 - Uniqueness engine: **Implemented**, unit-tested with `FakeEmbedder` and Qdrant `:memory:`.
 - Gemini embeddings: the live test passed once (2 texts, 768 dims, cosine 0.69).
 - `FakeEmbedder`: **Mock**, for dev and tests only.
-- The attempt loop: **Pending** (Step 7 graph).
+- The attempt loop and approval status sync: **Implemented** in Steps 7 and 9 (`graph.py`, `approval.py`). *(Original Step 3 engine write-up.)*
 
 Code: `core/agents/response_generator/uniqueness.py`, `UniquenessCheck` in `core/schemas/response.py`.
 

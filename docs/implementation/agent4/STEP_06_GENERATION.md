@@ -1,10 +1,10 @@
 # Agent 4 — Step 6: Reply Generation
 
 **Status:**
-- Generation prompt, `generate_reply` node, combined feedback, judge fix: **Implemented** (unit-tested).
+- Generation prompt, `generate_reply` node, combined feedback, judge fix: **Implemented** (unit-tested); later wired into Step 7.
 - Live generation: passed once on `gemini-3.5-flash-lite` (2 calls). The default `gemini-3.8-flash` is `Not live-tested`.
 - Fake generation: **Mock** (`LLM_MODE=fake`).
-- Attempt loop and graph: **Pending** (Step 7).
+- *(Historical Step 6 snapshot below.)*
 
 The concepts (prompt sections vs PDF §D, the "Good Staff" regeneration example, feedback vs random templates, the judge fix) are explained in [docs/explanations/20-response-generation.md](../../explanations/20-response-generation.md). This file covers how the step is implemented.
 

@@ -1,6 +1,6 @@
 # Part 1: Big picture (architecture walkthrough)
 
-Date: 2026-12-07. Status: understood by user (2026-12-07).
+Date: 2026-12-07 (concept walkthrough — both Agent 3 and Agent 4 are now **Implemented**; GBP import and publishing are **Mock**).
 
 ## One review, end to end (example)
 Review: "Staff friendly, but waiting area not clean." Store: Chennai branch. Brand: ABC Clinic.

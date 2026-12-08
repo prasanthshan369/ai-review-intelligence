@@ -1,8 +1,8 @@
 # Review Sentiment & Attribute Intelligence Agent (Agent 3) — Demo Script (5 Minutes)
 
-Date: 2026-12-07.
+Date: 2026-12-07 (updated 2026-12-08).
 
-This walkthrough demonstrates the **Review Sentiment & Attribute Intelligence Agent (Agent 3)** in two modes *(the **Review Response Intelligence Agent (Agent 4)** is pending and not yet implemented)*:
+This walkthrough demonstrates the **Review Sentiment & Attribute Intelligence Agent (Agent 3)** in two modes *(for the **Review Response Intelligence Agent (Agent 4)** and full Approval UI demo, see [docs/demo-response-intelligence.md](demo-response-intelligence.md))*:
 - **(a) CLI batch Excel pipeline** (`0:00–2:30`)
 - **(b) FastAPI + PostgreSQL API via Swagger UI** (`2:30–5:00`)
 
@@ -91,5 +91,6 @@ Open `http://127.0.0.1:8000/docs` in the browser.
 ---
 
 ## Verification Note
-- Part (a) CLI workflow was exercised in unit tests (`pytest -q`: `209 passed`, including `tests/unit/test_run_agent3_excel.py` with fake LLMs) and an earlier sample run on `gemini-3.5-flash-lite` (`data/output/agent3_output.xlsx`, 7 succeeded + 3 rate-limited on free tier); current default `gemini-3.8-flash` and `@pytest.mark.live` remain `Not live-tested`.
-- Part (b) API and PostgreSQL integration tests passed on local PostgreSQL (`pytest -m db`: `10 passed`, covering `tests/integration/test_db_repositories.py` and `tests/integration/test_api_agent3.py` with a deterministic fake LLM); boundary validation also passes in `tests/unit/test_api_validation.py`. Live interactive `uvicorn` + Gemini browser walkthrough has not been executed here.
+- Full offline backend check passes (`pytest -q`: `726 passed, 33 deselected`, covering Agent 3 + Agent 4 unit and fake-mode integration suites, including `tests/unit/test_run_agent3_excel.py` and `tests/unit/test_api_validation.py`).
+- Live Gemini tests (`13` `@pytest.mark.live` tests total across Agent 3 & Agent 4) and earlier CLI runs passed on `gemini-3.5-flash-lite` (incl. a 7-review end-to-end live run on 2026-12-08 captured in [COMPLIANCE_AUDIT.md](implementation/COMPLIANCE_AUDIT.md)); default `gemini-3.8-flash` hit instant `429` quota exhaustion on test keys and remains `Not live-tested`.
+- PostgreSQL DB + API integration (`20` `@pytest.mark.db` tests total, including `tests/integration/test_db_repositories.py` and `tests/integration/test_api_agent3.py` with fake LLM) passed on local PostgreSQL (not re-run in this docs pass); interactive live `uvicorn` + real Gemini browser walkthrough has not been executed here.

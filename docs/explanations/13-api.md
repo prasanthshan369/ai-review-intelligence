@@ -1,6 +1,6 @@
 # Part 13: FastAPI endpoints and background jobs
 
-Date: 2026-12-07. Status: implemented for **Review Sentiment & Attribute Intelligence Agent (Agent 3)** with FastAPI validation unit tests and PostgreSQL API integration tests (`tests/integration/test_api_agent3.py` via `pytest -m db`). Endpoints for **Review Response Intelligence Agent (Agent 4)** are not yet implemented.
+Date: 2026-12-07 (updated 2026-12-08). Status: **Implemented** for both **Review Sentiment & Attribute Intelligence Agent (Agent 3)** (`/review-intelligence/...`, `/brands/...`) and **Review Response Intelligence Agent (Agent 4)** (`/response/...`, see [23-response-approval-api.md](23-response-approval-api.md)), with validation unit tests and PostgreSQL API integration tests (`@pytest.mark.db`). Also served cleanly: `ProgrammingError` missing-schema checks return `503` hinting `.venv/bin/alembic upgrade head`.
 
 ## Request flow
 

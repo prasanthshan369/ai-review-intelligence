@@ -1,10 +1,10 @@
 # Agent 4 — Step 5: Context Node
 
 **Status:**
-- Context node, language hint, `ResponseContext`: **Implemented** (unit-tested).
+- Context node, language hint, `ResponseContext`: **Implemented** (unit-tested); later wired into Steps 6–7.
 - Fake guardrail judge: **Mock** (`LLM_MODE=fake`, always passes).
 - LLM guardrail judge: live test passed once on `gemini-3.5-flash-lite`. The default `gemini-3.8-flash` is `Not live-tested`.
-- Reply generation (Step 6) and runner/graph wiring (Step 7): **Pending**.
+- *(Historical Step 5 snapshot below.)*
 
 The concepts (the context packet, the R201 example, why Agent 3 is reused, why the vector is passed in, the language rule and the Tanglish limit) are explained in [docs/explanations/19-response-context.md](../../explanations/19-response-context.md). This file covers how the step is implemented.
 

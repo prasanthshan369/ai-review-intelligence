@@ -55,12 +55,12 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | Display name | Review Sentiment & Attribute Intelligence Agent | Review Response Intelligence Agent |
 | Technical name | `review_intelligence` | `response` |
 | Configuration prefix | `REVIEW_INTELLIGENCE_` | `RESPONSE_` |
-| API route prefix | `/review-intelligence/` | `/response/` (future) |
+| API route prefix | `/review-intelligence/` | `/response/` |
 | Code folder | `core/agents/review_intelligence/` | `core/agents/response_generator/` |
-| Status | Implemented | In progress (Steps 1–6 implemented) |
+| Status | Implemented | Implemented (Steps 1–11 + frontend approvals; GBP publishing Mock) |
 
 - Agent 3 legacy compatibility: `/agent3/...` routes remain a deprecated alias hidden from OpenAPI, and `AGENT3_CONCURRENCY` is still read as a fallback for `REVIEW_INTELLIGENCE_CONCURRENCY`. Do not add new `agent3` identifiers.
-- Frozen contracts, never renamed: the persisted `jobs.type` value (`"agent3"`), DB tables and columns, Alembic revisions, Excel sheet names and Excel output column names.
+- Frozen contracts, never renamed: the persisted `jobs.type` values (`"agent3"`, and `"response"` for Agent 4), DB tables and columns, Alembic revisions, Excel sheet names and Excel output column names.
 
 ## Module Responsibilities
 | Folder | Responsibility |
@@ -75,12 +75,17 @@ Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF 
 | `core/embeddings/` | `Embedder` protocol, `GeminiEmbedder`, `FakeEmbedder` (Mock), `build_embedder` factory |
 | `core/agents/response_generator/` (`vector_store.py`, `uniqueness.py`) | Agent 4: Qdrant response history; uniqueness engine (brand/store/batch similarity, generic phrases) |
 | `core/agents/response_generator/prompts/`, `nodes/` | Agent 4 prompt text only; one operation per node file (context, reply generation, guardrail judge) |
+| `core/agents/response_generator/` (`graph`, `attempts`, `runner`, `batch`, `dependencies`) | Agent 4 orchestration: attempt loop, final pick/approval, bulk runner, dependency factory |
 | `core/agents/response_generator/feedback.py` | Agent 4 combined regeneration feedback (uniqueness + guardrails) |
 | `core/agents/response_generator/language.py` | Agent 4 advisory reply-language hint (Unicode script + English stopwords) |
+| `core/agents/response_generator/` (`brand_config.py`, `pipeline.py`) | Agent 4 brand voice JSON loader; Agent 3 → Agent 4 pipeline (CLI) |
+| `core/agents/response_generator/approval.py` | Agent 4 approval workflow: pure transitions + `ResponseApprovalActions` (Qdrant sync, edit re-check, publish) |
+| `core/publishing/` | `Publisher` protocol and `MockGBPPublisher` (Mock) |
+| `core/gbp/` | `ReviewSource` protocol, `MockGBPReviewSource` (Mock), GBP review → `ReviewInput` mapping |
 | `core/guardrails/` | Agent 4 guardrail rules (pure regex/keywords) and outcome/approval decisions |
 | `core/validation/` | Pure checks (evidence, Unicode scripts) |
-| `core/aggregation/` | Pure batch calculations |
-| `core/excel/` | Excel read/write |
+| `core/aggregation/` | Pure batch calculations (importance, recurring, not-mentioned attributes) |
+| `core/excel/` | Excel read/write (`writer.py` Agent 3, `response_writer.py` Agent 4, shared `sheets.py`) |
 | `api/` | FastAPI + DB (later steps) |
 | `web/` | React + TypeScript + Vite frontend (`app/`, `features/`, `shared/`) |
 | `tests/unit`, `tests/integration` | Module tests / component + live + db tests |
@@ -95,7 +100,7 @@ Do not rename existing folders. Add a shared helper module only when code is rea
 
 ## Frontend (web/)
 - **Stack**: React + TypeScript + Vite, Tailwind v4, Axios, React Router, TanStack Query (server state + job polling via `refetchInterval`), TanStack Table, Recharts, Lucide. No Redux, no WebSocket, no auth.
-- **Structure (`web/src/`)**: `app/` (router, layout, providers), `features/<name>/` (`upload`, `jobs`, `results`, `brands`, later `approvals` — each owning its components + hooks), `shared/` (API client, UI, types, utils). Create folders only when a step needs them.
+- **Structure (`web/src/`)**: `app/` (router, layout, providers), `features/<name>/` (`upload`, `jobs`, `results`, `brands`, `approvals` — each owning its components + hooks), `shared/` (API client, UI, types, utils). Create folders only when a step needs them.
 - **Rules**: Generate API types from FastAPI OpenAPI (`openapi-typescript`) — never hand-write them; route all HTTP through `shared/api`; keep server data in TanStack Query; handle backend errors (`404`, `409` job not finished, `413`, `415`, `422`) with readable messages; use semantic theme tokens and `shared/ui` primitives (`Card`, `Button`, `Badge`) with no raw palette classes (`bg-white`, `text-gray-*`, `bg-blue-*`); label UI features `Implemented`/`Mock`/`Pending`/`Not live-tested`.
 - **Checks**: Run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test` on every frontend step.
 

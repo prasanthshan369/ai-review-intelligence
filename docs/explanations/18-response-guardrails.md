@@ -2,8 +2,8 @@
 
 **Status:**
 - Guardrail rules and the outcome/approval decision: **Implemented** (unit-tested).
-- LLM guardrail judge: **Implemented**, **Not live-tested** (unit-tested with a fake `StructuredLLM`).
-- Wiring into the generate/regenerate loop: **Pending** (Steps 6–7).
+- LLM guardrail judge: **Implemented**, validated live on `gemini-3.5-flash-lite` (unit-tested with a fake `StructuredLLM`; default `gemini-3.8-flash` `Not live-tested`).
+- Wiring into the generate/regenerate loop and edit re-checks: **Implemented** in Steps 6, 7, and 9 (`graph.py`, `approval.py`). *(Original Step 4 write-up + Step 6 Tamil/script fix.)*
 
 *Step 6 update: the judge judges only the reply. Legal, Medical and Financial Complaint findings from the judge are dropped, because review rules own them (see [20-response-generation.md](20-response-generation.md#judge-fix-step-4-code)).*
 

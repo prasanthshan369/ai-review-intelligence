@@ -1,6 +1,6 @@
 # Part 3: Agent 4 flow (unique review replies)
 
-Date: 2026-12-07. Status: understood by user (2026-12-07).
+Date: 2026-12-07 (concept walkthrough — **Implemented** in `core/agents/response_generator/`).
 
 Example: Brand "ABC Cafe", Chennai store. Reviews in one batch: "Good", "Excellent", "Nice service".
 
@@ -12,7 +12,7 @@ Example: Brand "ABC Cafe", Chennai store. Reviews in one batch: "Good", "Excelle
 5. Uniqueness Score = 1 - highest similarity. E.g. 0.92 similar to "Thank you for your valuable feedback!" -> score 0.08 -> too similar (threshold 0.85 similarity, configurable per brand).
 6. Regenerate with feedback ("too close to X, change opening/structure/words"). Max 3 tries. Still similar -> keep best, flag for human review.
 7. Guardrails + approval (Part 4) -> mock publish.
-8. Save to Qdrant only after approval.
+8. Save the kept final reply into Qdrant at generation time as `Pending` (so subsequent same-brand reviews immediately avoid repeating it); `Rejected` replies drop out of uniqueness searches, and `Approved` replies serve as prompt style examples.
 
 ## Example result
 - Good -> "We appreciate you taking the time to share this. It means a lot to our team!"

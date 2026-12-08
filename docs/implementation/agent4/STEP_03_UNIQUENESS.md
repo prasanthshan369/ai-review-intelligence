@@ -1,10 +1,10 @@
 # Agent 4 — Step 3: Uniqueness Engine
 
 **Status:**
-- Uniqueness engine: **Implemented** (unit-tested).
+- Step-3 engine: **Implemented** (unit-tested); attempt loop later wired in [Step 7](STEP_07_GRAPH_RUNNER.md).
 - `FakeEmbedder`: **Mock**.
-- Gemini embeddings: the live test passed once.
-- The attempt loop: **Pending** (Step 7).
+- Gemini embeddings: live test passed once (`gemini-embedding-2`, 768 dims).
+- *(Historical Step 3 snapshot below.)*
 
 The concepts (why no random templates, what the threshold means, the ABC Cafe walkthrough) are explained in [docs/explanations/17-response-uniqueness.md](../../explanations/17-response-uniqueness.md). This file covers how the step is implemented.
 

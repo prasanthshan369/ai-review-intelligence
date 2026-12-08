@@ -1,6 +1,6 @@
 # Agent 4 — Step 2: Embedder + Qdrant
 
-**Status:** Implemented (not yet committed).
+**Status:** Implemented (subsequently wired into Uniqueness, Graph, and Approval Sync in Steps 3, 7, and 9).
 
 This file is an index for the step-by-step folder. The full write-up lives in
 [docs/explanations/16-response-embedder-qdrant.md](../../explanations/16-response-embedder-qdrant.md); it is linked, not copied.

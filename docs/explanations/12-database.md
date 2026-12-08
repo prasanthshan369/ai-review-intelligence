@@ -1,6 +1,6 @@
 # Part 12: PostgreSQL persistence and Alembic migrations
 
-Date: 2026-12-07. Status: implemented with mapper unit tests (`test_db_mappers.py`) and PostgreSQL DB integration tests (`pytest -m db` requires running local/Docker PostgreSQL). The persisted `jobs.type` contract stays `"agent3"`, and future `responses` persistence for the Review Response Intelligence Agent (Agent 4) is **Pending (not yet implemented)**.
+Date: 2026-12-07 (updated 2026-12-08). Status: **Implemented** across migrations `0001_initial_schema` (Agent 3) and `0002_agent4_responses` (Agent 4 `brand_voices` + `responses`), with mapper unit tests (`test_db_mappers.py`) and PostgreSQL DB integration tests (`test_db_repositories.py` + `test_db_responses.py`, `@pytest.mark.db`). The persisted `jobs.type` contracts are `"agent3"` (frozen) and `"response"`. See also [23-response-approval-api.md](23-response-approval-api.md).
 
 ## Schema diagram
 
@@ -8,10 +8,13 @@ Date: 2026-12-07. Status: implemented with mapper unit tests (`test_db_mappers.p
 erDiagram
   brands ||--o{ stores : owns
   brands ||--o{ brand_attributes : configures
+  brands ||--o| brand_voices : styles
   stores ||--o{ reviews : receives
   reviews ||--o| review_analyses : has
   reviews ||--o{ attribute_sentiments : extracts
+  reviews ||--o| responses : answers
   jobs ||--o{ review_analyses : produces
+  jobs ||--o{ responses : generates
 
   brands {
     int id PK

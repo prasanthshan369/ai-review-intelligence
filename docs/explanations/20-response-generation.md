@@ -4,7 +4,7 @@
 - Generation prompt, `generate_reply` node, combined feedback: **Implemented** (unit-tested with fake LLMs).
 - Live: `test_reply_generation_live.py` passed once on `gemini-3.5-flash-lite` (2 calls). The default `gemini-3.8-flash` is `Not live-tested`.
 - Fake generation (`LLM_MODE=fake`): **Mock**.
-- The attempt loop, uniqueness, guardrails and approval wiring: **Pending** (Step 7).
+- The attempt loop, uniqueness, guardrails, and approval wiring: **Implemented** in Steps 7 and 9 (`graph.py`, `approval.py`). *(Original Step 6 write-up.)*
 
 ## Prompt sections vs PDF §D
 `SYSTEM_INSTRUCTION` holds the PDF §D role ("expert customer engagement and reputation management assistant") and its 10 instructions word for word, plus the untrusted-tag security rule. `build_generation_prompt(context, *, previous_draft, feedback)` builds the user prompt:

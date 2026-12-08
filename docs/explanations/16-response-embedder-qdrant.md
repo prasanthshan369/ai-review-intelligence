@@ -3,7 +3,7 @@
 **Status:**
 - `GeminiEmbedder`: **Implemented**, unit-tested with a fake `google-genai` client. The live test (`test_response_embedder_live.py`) passed once in Step 3.
 - `ResponseVectorStore`: **Implemented**, tested against real Qdrant in `:memory:` and local-file mode. Server mode (`RESPONSE_QDRANT_URL`) is **Not live-tested**.
-- Uniqueness scoring and regeneration: **Pending** (Step 3). Nothing calls these components yet.
+- Uniqueness scoring, regeneration, and Qdrant status sync: **Implemented** in Steps 3, 7, and 9 (`uniqueness.py`, `graph.py`, `approval.py`). *(Original Step 2 component write-up.)*
 
 ## Files
 | File | Responsibility |

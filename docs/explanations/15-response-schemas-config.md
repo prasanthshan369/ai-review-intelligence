@@ -1,6 +1,6 @@
 # 15 — Agent 4 Step 1: Response Schemas + Configuration
 
-**Status:** Schemas and `RESPONSE_*` settings are **Implemented** (unit-tested). Nothing uses them yet: generation, Qdrant, guardrails, approval and publishing are **Pending** (Steps 2–10).
+**Status:** Schemas and `RESPONSE_*` settings are **Implemented** (unit-tested and wired across Agent 4 graph, Excel writer, DB models, `/response/` API, and UI — see [21](21-response-graph-runner.md)–[23](23-response-approval-api.md)). *(Original Step 1 contract snapshot.)*
 
 Agent naming: **Review Response Intelligence Agent (Agent 4)**, technical name `response`.
 

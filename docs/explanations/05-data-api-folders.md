@@ -4,14 +4,16 @@
 
 | Where | What is stored |
 | --- | --- |
-| brands | tone, uniqueness threshold (0.85), custom attributes |
+| brands | brand metadata (Agent 4 voice settings live separately in `brand_voices`) |
+| brand_attributes | custom attribute definitions per brand and category |
 | stores | Chennai branch (brand_id, GBP location id) |
 | reviews | R101 text, 3 star, date |
 | review_analyses | R101 Mixed, 0.88 (= Excel Sheet 1 row) |
 | attribute_sentiments | R101 has 2 rows: Staff Positive, Cleanliness Negative (= Excel Sheet 2) |
+| brand_voices | Agent 4 tone, guidelines, templates, avoid phrases, threshold override |
 | responses | reply, uniqueness score, Guardrail Status, Approval Status, Publishing Status |
-| jobs | bulk progress (100 reviews: 97 done, 3 failed) |
-| Qdrant | approved reply vectors + store_id, brand_id, language |
+| jobs | bulk progress (`type`: `"agent3"` or `"response"`, total, succeeded, failed) |
+| Qdrant | Pending + Approved reply vectors for uniqueness (Rejected excluded; Approved used for examples) |
 
 ## Main APIs
 
@@ -26,7 +28,7 @@
 - `core/` agent logic (no FastAPI, reusable)
 - `api/` FastAPI + DB
 - `tests/`, `data/samples/`, `docs/`
-- `web/` React (later)
+- `web/` React (`Upload & Analyse`, `Results`, `Replies & Approvals`, `Brand Settings`)
 
 ## Interview line
 

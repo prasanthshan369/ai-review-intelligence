@@ -4,7 +4,7 @@
 - Context node and language hint: **Implemented** (unit-tested with `FakeEmbedder` and Qdrant `:memory:`).
 - Fake guardrail judge (`LLM_MODE=fake`): **Mock**, always returns `passed=True`.
 - LLM guardrail judge: live test passed once on `gemini-3.5-flash-lite` (2 calls). The default `gemini-3.8-flash` is `Not live-tested`.
-- Reply generation (Step 6) and graph wiring (Step 7): **Pending**.
+- Reply generation, graph wiring, and batch embedding: **Implemented** in Steps 6–7 (`generate_reply.py`, `graph.py`, `batch.py`). *(Original Step 5 write-up.)*
 
 ## The context packet
 `build_response_context(request, *, store, review_vector, top_k)` turns one `ResponseRequest` into a `ResponseContext`. That is everything the Step 6 prompt needs (PDF §D INPUT):

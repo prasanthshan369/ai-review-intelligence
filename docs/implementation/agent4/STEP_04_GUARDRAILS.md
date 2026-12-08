@@ -1,9 +1,9 @@
 # Agent 4 — Step 4: Guardrails
 
 **Status:**
-- Rules, outcome and approval decision: **Implemented** (unit-tested).
-- LLM judge: **Implemented**, **Not live-tested**.
-- Wiring into the generate/regenerate loop: **Pending** (Steps 6–7).
+- Rules, outcome, and approval decision: **Implemented** (unit-tested); later wired into the generation/approval loop in [Steps 6](STEP_06_GENERATION.md)–[9](STEP_09_APPROVAL_DB_PUBLISH.md).
+- LLM judge: **Implemented**, validated live on `gemini-3.5-flash-lite` (default `gemini-3.8-flash` `Not live-tested`).
+- *(Historical Step 4 snapshot + Step 6 Tamil/script fix below.)*
 
 The concepts (the two checks, the bank example, regex vs judge, the PDF section C approval table) are explained in [docs/explanations/18-response-guardrails.md](../../explanations/18-response-guardrails.md). This file covers how the step is implemented.
 

@@ -1,6 +1,6 @@
 # Part 4: Guardrails + approval
 
-Date: 2026-12-07. Status: explained, waiting for user's OK.
+Date: 2026-12-07 (concept walkthrough — **Implemented** in `core/guardrails/`, `approval.py`, and `/responses` UI; GBP publishing is **Mock**).
 
 ## Two checks
 1. **Review check (input)**: is the review legal / medical / financial / refund / abusive / has personal info? -> sets "needs approval" + reason.
@@ -19,7 +19,7 @@ Review (bank): "You charged me twice. Refund now or I'm going to consumer court!
 ## Approval rule
 - Pending: Negative, Mixed, any flag, low uniqueness.
 - Auto-approve: only Positive + Passed + brand setting on (off by default).
-- Human: Approve / Edit / Reject (via API; React screen later).
+- Human: Approve / Edit / Reject (via `/response/` API and React `/responses` approval screen).
 
 ## Status flow
 Approval: Pending -> Approved / Rejected.
