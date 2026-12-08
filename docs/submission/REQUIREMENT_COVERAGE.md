@@ -211,7 +211,7 @@ Limitation: the rule layer is English-first with selected Tamil and Hindi patter
 | Excel formula-injection protection | **Completed** | `core/excel/writer.py`, `core/excel/response_writer.py` | `test_response_excel_writer.py::test_formula_like_reply_stays_text` |
 | Shared demo passcode → JWT (7-day default) on all routes except `/health` and `/auth/*` | **Completed** (demo access control only, see section 2) | `api/auth.py`, `api/routers/auth.py`, `web/src/features/auth/` | `test_auth.py::test_protected_routes_reject_missing_token_401`, `::test_expired_token_returns_401`, `web/src/features/auth/PasscodeGate.test.tsx` |
 | "Try with sample data": simulated AI, never calls Gemini | **Simulated** (by design) | `api/services/demo.py`, `web/src/features/upload/demoSample.ts` | `tests/unit/test_demo_sample.py::test_demo_marker_round_trip`, `tests/integration/test_api_response.py::test_sample_data_demo_flow_never_uses_live_models`, `web/src/features/upload/UploadForm.test.tsx` |
-| React dashboard: upload, results charts, review table with evidence drawer, brand settings, approval queue, publishing history, light and dark themes | **Completed** | `web/src/` | 26 Vitest files (last recorded: 106 tests) |
+| React dashboard: upload, results charts, review table with evidence drawer, brand settings, approval queue, publishing history, light and dark themes | **Completed** | `web/src/` | 29 Vitest files, 128 tests (re-run 2026-12-08) |
 
 ---
 
