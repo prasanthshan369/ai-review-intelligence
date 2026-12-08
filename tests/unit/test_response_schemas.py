@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
@@ -110,6 +111,7 @@ def _output(**overrides: Any) -> ResponseOutput:
         "business_name": "ABC Cafe - Anna Nagar",
         "review_sentiment": Sentiment.Positive,
         "status": RowStatus.Success,
+        "response_id": UUID("8f14e45f-ceea-467f-a0e6-5d8b3b1b2f3a"),
         "reply": _reply(),
         "uniqueness": _uniqueness(),
         "attempts": 1,

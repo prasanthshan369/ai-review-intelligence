@@ -408,3 +408,30 @@ def test_approved_examples_exclude_same_review_id() -> None:
         assert [h.response.review_id for h in hits] == ["R202"]
 
     _run(_test)
+
+
+def test_set_approval_status_updates_payload_and_history() -> None:
+    async def _test(store: ResponseVectorStore) -> None:
+        stored = _stored()
+        await store.upsert(stored, A)
+        await store.set_approval_status(stored.response_id, ApprovalStatus.Approved)
+        fetched = await store.retrieve(stored.response_id)
+        assert fetched is not None and fetched.approval_status == ApprovalStatus.Approved
+        examples = await store.search_approved_examples(A, brand_name="ABC Cafe", limit=3)
+        assert len(examples) == 1
+
+        await store.set_approval_status(stored.response_id, ApprovalStatus.Rejected)
+        history = await store.search_brand_history(A, brand_name="ABC Cafe")
+        assert history == []
+
+    _run(_test)
+
+
+def test_set_approval_status_missing_point_raises() -> None:
+    from core.agents.response_generator import ResponseNotStoredError
+
+    async def _test(store: ResponseVectorStore) -> None:
+        with pytest.raises(ResponseNotStoredError):
+            await store.set_approval_status(uuid4(), ApprovalStatus.Approved)
+
+    _run(_test)

@@ -1,4 +1,5 @@
 from core.guardrails.outcome import (
+    LOW_UNIQUENESS_REASON,
     REVIEW_ONLY_CATEGORIES,
     build_guardrail_feedback,
     decide_approval,
@@ -12,6 +13,7 @@ from core.guardrails.rules import (
 )
 
 __all__ = [
+    "LOW_UNIQUENESS_REASON",
     "REVIEW_ONLY_CATEGORIES",
     "build_guardrail_feedback",
     "check_reply",

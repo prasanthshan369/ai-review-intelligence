@@ -14,5 +14,13 @@ class InvalidPayloadError(VectorStoreError):
     """Raised when a stored Qdrant payload does not match the `StoredResponse` contract."""
 
 
+class ResponseNotStoredError(VectorStoreError):
+    """Raised when a response expected in Qdrant (by response_id) is missing."""
+
+
+class ApprovalTransitionError(Exception):
+    """Raised when an approval, rejection, edit or publish is not allowed in the current state."""
+
+
 class ContextUnavailableError(Exception):
     """Raised when a reply context cannot be built, e.g. the Agent 3 analysis failed (M6)."""

@@ -33,3 +33,4 @@ web/openapi.json
 
 # Agent 4 local Qdrant file-mode storage (RESPONSE_QDRANT_PATH)
 data/qdrant/
+/docs/reference

@@ -265,6 +265,23 @@ class SimilarityHit(BaseModel):
     similarity: float = Field(..., ge=0.0, le=1.0)
 
 
+class AttemptRecord(BaseModel):
+    """One generate-and-evaluate attempt inside the Agent 4 graph."""
+
+    model_config = _STRICT
+
+    attempt: int = Field(..., ge=1)
+    reply: GeneratedReply
+    uniqueness: UniquenessCheck
+    # Rule, script and (when it ran) judge findings on this reply; all are regeneration-fixable.
+    reply_findings: list[GuardrailFinding] = Field(default_factory=list)
+    judge_error: str | None = None
+
+    @property
+    def needs_regeneration(self) -> bool:
+        return self.uniqueness.needs_regeneration or bool(self.reply_findings)
+
+
 class ResponseOutput(BaseModel):
     """Full Agent 4 result for one review; carries every PDF Agent 4 output Excel column."""
 
@@ -274,17 +291,30 @@ class ResponseOutput(BaseModel):
     business_name: str = Field(..., min_length=1)
     review_sentiment: Sentiment | None = None
     status: RowStatus
+    # Same UUID as the Qdrant point id of the stored reply.
+    response_id: UUID | None = None
     reply: GeneratedReply | None = None
     uniqueness: UniquenessResult | None = None
+    # True when the review had no GBP Location ID, so no store-level history was checked.
+    store_check_skipped: bool = False
     attempts: int = Field(default=0, ge=0)
     guardrail_status: GuardrailStatus | None = None
     guardrail_findings: list[GuardrailFinding] = Field(default_factory=list)
     approval_required: bool = False
     manual_review_reasons: list[str] = Field(default_factory=list)
     approval_status: ApprovalStatus = ApprovalStatus.Pending
+    auto_approved: bool = False
+    # The kept reply still failed uniqueness after the maximum attempts.
+    low_uniqueness: bool = False
     publishing_status: PublishingStatus = PublishingStatus.Pending
     published_at: datetime | None = None
+    # Reply id returned by the publisher (Mock GBP for now).
+    published_reply_id: str | None = None
     error_details: str | None = None
+    # Human approval workflow (Step 9).
+    edited: bool = False
+    reviewed_at: datetime | None = None
+    rejection_reason: str | None = None
     processing_date: datetime
 
     @model_validator(mode="after")
@@ -292,6 +322,8 @@ class ResponseOutput(BaseModel):
         if self.status == RowStatus.Success:
             if self.reply is None or self.uniqueness is None or self.guardrail_status is None:
                 raise ValueError("reply, uniqueness and guardrail_status are required on Success")
+            if self.response_id is None:
+                raise ValueError("response_id is required on Success")
             if self.attempts < 1:
                 raise ValueError("attempts must be at least 1 on Success")
         elif not self.error_details:
@@ -309,6 +341,24 @@ class ResponseOutput(BaseModel):
             raise ValueError("a Flagged response must have approval_required set")
         if self.approval_required and not self.manual_review_reasons:
             raise ValueError("manual_review_reasons is required when approval_required is true")
+        if self.low_uniqueness and not self.approval_required:
+            raise ValueError("a low-uniqueness response must have approval_required set")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_auto_approval(self) -> Self:
+        if self.auto_approved and (
+            self.approval_required or self.approval_status != ApprovalStatus.Approved
+        ):
+            raise ValueError("auto_approved requires Approved status and no approval_required")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_review_fields(self) -> Self:
+        if self.rejection_reason is not None and self.approval_status != ApprovalStatus.Rejected:
+            raise ValueError("rejection_reason is only allowed on a Rejected response")
+        if self.edited and self.status != RowStatus.Success:
+            raise ValueError("only a Success response can be edited")
         return self
 
     @model_validator(mode="after")
@@ -320,9 +370,83 @@ class ResponseOutput(BaseModel):
                 raise ValueError("published_at is required when Published")
         elif self.published_at is not None:
             raise ValueError("published_at must be empty unless Published")
+        elif self.published_reply_id is not None:
+            raise ValueError("published_reply_id must be empty unless Published")
         if self.publishing_status == PublishingStatus.Failed:
             if self.approval_status != ApprovalStatus.Approved:
                 raise ValueError("only an Approved response can fail publishing")
             if not self.error_details:
                 raise ValueError("error_details is required when publishing Failed")
+        return self
+
+
+def _summary_counts(results: list[ResponseOutput]) -> dict[str, int]:
+    succeeded = sum(1 for item in results if item.status == RowStatus.Success)
+    return {
+        "total": len(results),
+        "succeeded": succeeded,
+        "failed": len(results) - succeeded,
+        "flagged": sum(1 for item in results if item.guardrail_status == GuardrailStatus.Flagged),
+        "approval_required": sum(1 for item in results if item.approval_required),
+        "auto_approved": sum(1 for item in results if item.auto_approved),
+        "low_uniqueness": sum(1 for item in results if item.low_uniqueness),
+    }
+
+
+class ResponseBatchResult(BaseModel):
+    """Agent 4 bulk result: per-review outputs in input order plus summary counts."""
+
+    model_config = _STRICT
+
+    results: list[ResponseOutput]
+    total: int = Field(..., ge=0)
+    succeeded: int = Field(..., ge=0)
+    failed: int = Field(..., ge=0)
+    flagged: int = Field(..., ge=0)
+    approval_required: int = Field(..., ge=0)
+    auto_approved: int = Field(..., ge=0)
+    low_uniqueness: int = Field(..., ge=0)
+
+    @classmethod
+    def from_results(cls, results: list[ResponseOutput]) -> "ResponseBatchResult":
+        return cls(results=results, **_summary_counts(results))
+
+    @model_validator(mode="after")
+    def _validate_counts(self) -> Self:
+        expected = _summary_counts(self.results)
+        if any(getattr(self, name) != value for name, value in expected.items()):
+            raise ValueError("summary counts must match results")
+        ids = [item.review_id for item in self.results]
+        if len(ids) != len(set(ids)):
+            raise ValueError("results contain a duplicate review_id")
+        return self
+
+
+class PublishRequest(BaseModel):
+    """What the publisher needs to post one approved reply to a GBP location."""
+
+    model_config = _STRICT
+
+    response_id: UUID
+    review_id: str = Field(..., min_length=1)
+    gbp_location_id: str | None = None
+    reply_text: str = Field(..., min_length=1, max_length=MAX_RESPONSE_CHARS)
+
+
+class PublishResult(BaseModel):
+    """Publisher outcome: Published with a date and reply id, or Failed with an error."""
+
+    model_config = _STRICT
+
+    success: bool
+    published_at: AwareDatetime | None = None
+    published_reply_id: str | None = None
+    error: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_outcome(self) -> Self:
+        if self.success and (self.published_at is None or self.error is not None):
+            raise ValueError("a successful publish needs published_at and no error")
+        if not self.success and (not self.error or self.published_at is not None):
+            raise ValueError("a failed publish needs an error and no published_at")
         return self

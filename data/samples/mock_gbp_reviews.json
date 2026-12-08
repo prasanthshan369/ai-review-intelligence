@@ -1,0 +1,48 @@
+{
+  "_note": "Mock GBP data in the shape of the Business Profile reviews.list API. Not real Google data.",
+  "locations": {
+    "locations/abc-cafe-velachery": {
+      "business_name": "ABC Cafe - Velachery",
+      "brand_name": "ABC Cafe",
+      "business_category": "Restaurant / Hotel",
+      "business_description": "Neighbourhood cafe serving coffee and South Indian tiffin",
+      "reviews": [
+        {
+          "reviewId": "GBP-V-001",
+          "reviewer": {"displayName": "Kavya"},
+          "starRating": "FIVE",
+          "comment": "Lovely filter coffee and the staff remembered my order.",
+          "createTime": "2026-12-06T10:15:00Z"
+        },
+        {
+          "reviewId": "GBP-V-002",
+          "reviewer": {"displayName": "Ramesh"},
+          "starRating": "TWO",
+          "comment": "Dosa was cold and we waited 40 minutes for the bill.",
+          "createTime": "2026-12-07T13:40:00Z"
+        },
+        {
+          "reviewId": "GBP-V-003",
+          "reviewer": {"displayName": "Selvi"},
+          "starRating": "FOUR",
+          "comment": "சாப்பாடு சூப்பர், ஆனா பார்க்கிங் கஷ்டம்.",
+          "createTime": "2026-12-07T19:05:00Z"
+        }
+      ]
+    },
+    "locations/abc-bank-tnagar": {
+      "business_name": "ABC Bank - T Nagar",
+      "brand_name": "ABC Bank",
+      "business_category": "Banking / Financial Services",
+      "reviews": [
+        {
+          "reviewId": "GBP-B-001",
+          "reviewer": {"displayName": "Anand"},
+          "starRating": "ONE",
+          "comment": "Loan processing took three weeks and nobody called back.",
+          "createTime": "2026-12-05T09:00:00Z"
+        }
+      ]
+    }
+  }
+}

@@ -16,6 +16,7 @@ from core.agents.response_generator.errors import (
     CollectionMismatchError,
     InvalidPayloadError,
     InvalidVectorError,
+    ResponseNotStoredError,
     VectorStoreError,
 )
 from core.config import Settings
@@ -143,6 +144,20 @@ class ResponseVectorStore:
         if not records:
             return None
         return self._parse_payload(records[0].payload, point_id=records[0].id)
+
+    async def set_approval_status(self, response_id: UUID, status: ApprovalStatus) -> None:
+        """Sync a human (or auto) approval decision into the stored payload.
+
+        Rejected replies then drop out of history; Approved ones become prompt examples.
+        """
+        if await self.retrieve(response_id) is None:
+            raise ResponseNotStoredError(f"Response {response_id} is not stored in Qdrant")
+        with _qdrant_errors("set_payload"):
+            await self._client.set_payload(
+                self._collection,
+                payload={"approval_status": status.value},
+                points=[str(response_id)],
+            )
 
     async def search_brand_history(
         self,

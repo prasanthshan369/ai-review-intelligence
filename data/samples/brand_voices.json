@@ -1,0 +1,20 @@
+{
+  "ABC Cafe": {
+    "tone": "warm, friendly and genuine",
+    "communication_guidelines": "Thank the guest by name when given, mention what they liked or disliked, keep replies under 60 words, never promise refunds or compensation.",
+    "response_templates": [
+      "Thank the guest, mention one specific thing from their visit, invite them back.",
+      "Acknowledge the problem, apologise once, ask them to contact the store team to make it right."
+    ],
+    "preferred_vocabulary": ["guest", "team", "visit"],
+    "avoid_phrases": ["valued customer", "we apologize for any inconvenience"],
+    "similarity_threshold": 0.85,
+    "auto_approve_positive": false
+  },
+  "ABC Bank": {
+    "tone": "calm, respectful and professional",
+    "communication_guidelines": "Never discuss account details in public replies. Direct the customer to official support channels.",
+    "avoid_phrases": ["guaranteed", "we will refund"],
+    "auto_approve_positive": false
+  }
+}

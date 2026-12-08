@@ -110,3 +110,13 @@ def test_script_of_ignores_non_letters() -> None:
     for char in "5,₹🙂 ":
         assert script_of(char) is None
     assert script_counts("ABC கடை") == {"LATIN": 3, "TAMIL": 2}
+
+
+def test_english_reply_with_tamil_letters_is_flagged() -> None:
+    finding = check_reply_script(
+        "Thank you for visiting, நன்றி!", reply_language="en", review_text="Great food."
+    )
+
+    assert finding is not None
+    assert "'en' (LATIN)" in finding.reason
+    assert "TAMIL" in finding.reason

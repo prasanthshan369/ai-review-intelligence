@@ -234,3 +234,15 @@ def test_judge_failure_on_tamil_reply_requires_human_approval() -> None:
     assert outcome.manual_review_reasons == [
         "LLM guardrail judge unavailable: LLMRateLimitError"
     ]
+
+
+def test_prompt_gives_reviewer_first_name_so_it_is_not_flagged_as_invented() -> None:
+    review = REVIEW.model_copy(update={"reviewer_name": "Priya Raman"})
+    prompt = build_guardrail_judge_prompt(review, "Thank you, Priya!", VOICE)
+    assert "Reviewer First Name: Priya" in prompt
+    assert "Raman" not in prompt
+    assert "Reviewer First Name given in the context is allowed" in GUARDRAIL_JUDGE_SYSTEM_PROMPT
+    no_name = build_guardrail_judge_prompt(
+        REVIEW.model_copy(update={"reviewer_name": None}), "Thanks!", VOICE
+    )
+    assert "Reviewer First Name" not in no_name

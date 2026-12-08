@@ -22,6 +22,9 @@ REVIEW_ONLY_CATEGORIES = frozenset(
     }
 )
 
+# Generic decide_approval reason; the graph replaces it with the detailed low_uniqueness_reason.
+LOW_UNIQUENESS_REASON = "Low uniqueness after maximum regeneration attempts"
+
 # Regeneration instructions per fixable category.
 _FEEDBACK: dict[GuardrailCategory, str] = {
     GuardrailCategory.RefundOrCompensationPromise: (
@@ -137,7 +140,7 @@ def decide_approval(
     if guardrail_outcome.approval_required:
         reasons.extend(guardrail_outcome.manual_review_reasons)
     if low_uniqueness:
-        reasons.append("Low uniqueness after maximum regeneration attempts")
+        reasons.append(LOW_UNIQUENESS_REASON)
     if reasons:
         return ApprovalDecision(approval_required=True, auto_approved=False, reasons=reasons)
 

@@ -95,3 +95,44 @@ class AttributeSentimentRow(BaseModel):
         default=None, alias="Recommended Improvement Area"
     )
 
+
+
+RESPONSE_SHEET_NAME = "Review Responses"
+# Exact PDF Agent 4 "Output Excel" column order.
+RESPONSE_OUTPUT_COLUMNS = [
+    "Review ID",
+    "Business Name",
+    "Review Sentiment",
+    "Generated Response",
+    "Response Uniqueness Score",
+    "Language",
+    "Guardrail Status",
+    "Approval Status",
+    "Publishing Status",
+    "Published Date",
+    "Error Details",
+]
+
+
+class ResponseOutputRow(BaseModel):
+    """Serialized Excel row for the PDF Agent 4 output sheet (Review Responses).
+
+    Every field except Review ID is optional: an invalid input row carries only its
+    Review ID (when readable) and Error Details.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, populate_by_name=True)
+
+    review_id: str | None = Field(default=None, alias="Review ID")
+    business_name: str | None = Field(default=None, alias="Business Name")
+    review_sentiment: str | None = Field(default=None, alias="Review Sentiment")
+    generated_response: str | None = Field(default=None, alias="Generated Response")
+    response_uniqueness_score: float | None = Field(
+        default=None, ge=0.0, le=1.0, alias="Response Uniqueness Score"
+    )
+    language: str | None = Field(default=None, alias="Language")
+    guardrail_status: str | None = Field(default=None, alias="Guardrail Status")
+    approval_status: str | None = Field(default=None, alias="Approval Status")
+    publishing_status: str | None = Field(default=None, alias="Publishing Status")
+    published_date: str | None = Field(default=None, alias="Published Date")
+    error_details: str | None = Field(default=None, alias="Error Details")
