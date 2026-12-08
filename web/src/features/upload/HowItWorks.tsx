@@ -1,4 +1,4 @@
-import { Download, Loader2, PlayCircle } from 'lucide-react'
+import { BarChart3, Download, Loader2, MessageSquareReply, PlayCircle } from 'lucide-react'
 import { DEMO_WORKBOOK_URL } from '@/features/upload/demoSample'
 
 const STEPS = [
@@ -25,6 +25,27 @@ const REQUIRED_COLUMNS = [
   'Star Rating',
 ]
 const OPTIONAL_COLUMNS = ['GBP Location ID', 'Reviewer Name', 'Review Date', 'Business Description']
+
+const AGENT_GUIDES = [
+  {
+    title: 'Review Sentiment & Attribute Intelligence',
+    Icon: BarChart3,
+    points: [
+      'Detects overall and aspect-level sentiment across every review.',
+      'Matches feedback to category and custom brand attributes with exact text evidence.',
+      'Aggregates attribute importance, recurring issues/strengths, and Excel reports.',
+    ],
+  },
+  {
+    title: 'Review Response Intelligence',
+    Icon: MessageSquareReply,
+    points: [
+      'Drafts tailored, brand-voice replies in the reviewer’s language.',
+      'Checks uniqueness against prior replies and screens safety guardrails.',
+      'Routes negative or flagged replies for human approval before Mock GBP publishing.',
+    ],
+  },
+] as const
 
 interface HowItWorksProps {
   /** Runs the normal upload flow with the bundled demo workbook. */
@@ -57,6 +78,29 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
           </li>
         ))}
       </ol>
+      <div className="my-auto grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {AGENT_GUIDES.map(({ title, Icon, points }) => (
+          <div
+            key={title}
+            className="flex flex-col gap-2.5 rounded-xl border border-current/15 bg-current/5 p-4"
+          >
+            <div className="flex items-center gap-2">
+              <Icon className="h-4 w-4 shrink-0 opacity-85" aria-hidden="true" />
+              <h3 className="text-xs font-semibold tracking-wide uppercase">{title}</h3>
+            </div>
+            <ul className="space-y-1.5 text-xs leading-relaxed opacity-85">
+              {points.map((point) => (
+                <li key={point} className="flex gap-2">
+                  <span aria-hidden="true" className="opacity-60">
+                    •
+                  </span>
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
       <div className="mt-auto space-y-4 rounded-xl border border-current/15 bg-current/5 p-4">
         <dl className="space-y-1 text-sm">
           <div>
@@ -68,13 +112,13 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
             <dd className="inline">{OPTIONAL_COLUMNS.join(', ')}</dd>
           </div>
         </dl>
-        <div className="flex flex-wrap gap-2">
+        <div className={onTrySample ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'flex'}>
           {onTrySample ? (
             <button
               type="button"
               onClick={onTrySample}
               disabled={isTryingSample}
-              className="hero-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70"
+              className="hero-button inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isTryingSample ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -87,7 +131,7 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
           <a
             href={DEMO_WORKBOOK_URL}
             download
-            className="hero-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+            className="hero-button inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Download sample workbook

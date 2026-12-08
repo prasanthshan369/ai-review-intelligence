@@ -27,6 +27,7 @@ export type AttributeDefinition = Schemas['AttributeDefinition']
 export type BrandAttributeItem = Schemas['BrandAttributeItem']
 
 export type ApprovalStatus = Schemas['ApprovalStatus']
+export type BrandVoice = Schemas['BrandVoice']
 export type GuardrailStatus = Schemas['GuardrailStatus']
 export type PublishingStatus = Schemas['PublishingStatus']
 export type GuardrailFinding = Schemas['GuardrailFinding']

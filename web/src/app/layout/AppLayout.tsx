@@ -1,9 +1,11 @@
+import { Suspense } from 'react'
 import { LogOut, MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { HealthBadge } from '@/app/layout/HealthBadge'
 import { ThemeToggle } from '@/app/layout/ThemeToggle'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Button } from '@/shared/ui/Button'
+import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
@@ -27,7 +29,7 @@ export function AppLayout() {
   const { isAuthenticated, logout } = useAuth()
 
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="flex min-h-screen flex-col bg-bg text-text">
       <header className="border-b border-border bg-surface">
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 lg:px-8">
           <Link
@@ -51,16 +53,27 @@ export function AppLayout() {
             <HealthBadge />
             <ThemeToggle />
             {isAuthenticated ? (
-              <Button variant="ghost" size="sm" onClick={logout} aria-label="Log out">
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Log out</span>
-              </Button>
+              <>
+                <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={logout}
+                  aria-label="Log out"
+                  className="h-9"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Log out</span>
+                </Button>
+              </>
             ) : null}
           </div>
         </div>
       </header>
-      <main className="w-full px-4 pt-6 pb-6 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
-        <Outlet />
+      <main className="flex w-full flex-1 flex-col px-4 pt-6 pb-6 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
+        <Suspense fallback={<CenteredLoader label="Loading page…" />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

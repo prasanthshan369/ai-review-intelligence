@@ -2,6 +2,7 @@ import { apiClient, request } from '@/shared/api/client'
 import { extractFilename, type DownloadedExcel } from '@/shared/api/reviewIntelligence'
 import type {
   ApprovalStatus,
+  BrandVoice,
   JobStatusResponse,
   ResponseItem,
   ResponseJobCreated,
@@ -97,5 +98,21 @@ export function downloadResponseExcel(jobId: string): Promise<DownloadedExcel> {
       blob: response.data,
       filename: extractFilename(response.headers['content-disposition'], fallback),
     }
+  })
+}
+
+export function getBrandVoice(brandName: string): Promise<BrandVoice> {
+  return request(async () => {
+    const { data } = await apiClient.get<BrandVoice>(
+      `/response/brand-voices/${encodeURIComponent(brandName)}`,
+    )
+    return data
+  })
+}
+
+export function saveBrandVoice(voice: BrandVoice): Promise<BrandVoice> {
+  return request(async () => {
+    const { data } = await apiClient.put<BrandVoice>('/response/brand-voices', voice)
+    return data
   })
 }

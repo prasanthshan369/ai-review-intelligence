@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, MessageSquareReply } from 'lucide-react'
+import { ArrowLeft, Eye, MessageSquareReply } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
 import { setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
 import { useJobStatus } from '@/features/jobs/useJobStatus'
 import { AttributeBars } from '@/features/results/AttributeBars'
 import { GenerateRepliesButton } from '@/features/approvals/GenerateRepliesButton'
+import { ResultsSkeleton } from '@/features/results/ResultsSkeleton'
 import { DownloadExcelButton } from '@/features/results/DownloadExcelButton'
 import { EvidenceDrawer } from '@/features/results/EvidenceDrawer'
 import { RecurringLists } from '@/features/results/RecurringLists'
@@ -14,16 +15,18 @@ import { buildReviewRows, type ReviewRow } from '@/features/results/selectors'
 import { SentimentDonut } from '@/features/results/SentimentDonut'
 import { SummaryCards } from '@/features/results/SummaryCards'
 import { useJobResults } from '@/features/results/useJobResults'
+import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
-import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 import { DemoDataBadge } from '@/shared/ui/DemoDataBadge'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
+import { ExcelPreviewModal, type ExcelPreviewSheet } from '@/shared/ui/ExcelPreviewModal'
 import { RetryableError } from '@/shared/ui/RetryableError'
 
 export function ResultsPage() {
   const { jobId } = useParams<{ jobId: string }>()
   const [selectedBusiness, setSelectedBusiness] = useState('')
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
   const statusQuery = useJobStatus(jobId ?? null)
@@ -49,6 +52,60 @@ export function ResultsPage() {
     [reviewRows, selectedReviewId],
   )
 
+  const previewSheets = useMemo<ExcelPreviewSheet[]>(() => {
+    if (!resultsQuery.data) {
+      return []
+    }
+    const summaryRows = reviewRows.map((row) => [
+      row.review_id,
+      row.business_name,
+      row.star_rating,
+      row.sentiment ?? row.error ?? 'Failed',
+      row.confidence !== null ? Math.round(row.confidence * 100) : null,
+      row.result.analysis?.complaint_categories.join(', ') ?? '',
+      row.status,
+    ])
+    const attributeRows = reviewRows.flatMap((row) =>
+      (row.result.attributes ?? []).map((attr) => [
+        row.review_id,
+        row.business_name,
+        attr.attribute,
+        attr.attribute_category,
+        attr.sentiment,
+        Math.round(attr.confidence * 100),
+        attr.evidence,
+      ]),
+    )
+    return [
+      {
+        name: 'Review Summary',
+        columns: [
+          'Review ID',
+          'Business Name',
+          'Stars',
+          'Overall Sentiment',
+          'Confidence %',
+          'Complaint Categories',
+          'Status',
+        ],
+        rows: summaryRows,
+      },
+      {
+        name: 'Attribute Sentiment',
+        columns: [
+          'Review ID',
+          'Business Name',
+          'Attribute',
+          'Category',
+          'Sentiment',
+          'Confidence %',
+          'Evidence',
+        ],
+        rows: attributeRows,
+      },
+    ]
+  }, [resultsQuery.data, reviewRows])
+
   const handleSelectRow = useCallback((row: ReviewRow, triggerEl: HTMLElement) => {
     returnFocusRef.current = triggerEl
     setSelectedReviewId(row.review_id)
@@ -70,20 +127,18 @@ export function ResultsPage() {
           <h1 className="page-title text-xl font-semibold tracking-tight text-text">
             Analysis Results
           </h1>
-          <p className="mt-0.5 text-xs text-muted">
-            Review Sentiment &amp; Attribute Intelligence Agent · Job{' '}
-            <code
-              title={jobId}
-              className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text"
-            >
-              {shortJobId}
-            </code>
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>
+              Review Sentiment &amp; Attribute Intelligence Agent · Job{' '}
+              <code
+                title={jobId}
+                className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text"
+              >
+                {shortJobId}
+              </code>
+            </span>
+            {statusQuery.data?.is_demo ? <DemoDataBadge /> : null}
           </p>
-          {statusQuery.data?.is_demo ? (
-            <div className="mt-2">
-              <DemoDataBadge />
-            </div>
-          ) : null}
         </div>
 
         <div className="flex flex-wrap items-start gap-2">
@@ -94,6 +149,12 @@ export function ResultsPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to upload
           </Link>
+          {jobId && isCompleted && resultsQuery.data ? (
+            <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              Preview Excel
+            </Button>
+          ) : null}
           {jobId && isCompleted ? <DownloadExcelButton jobId={jobId} /> : null}
         </div>
       </div>
@@ -132,17 +193,11 @@ export function ResultsPage() {
       {!jobId ? (
         <ErrorMessage error={{ message: 'Missing job ID' }} title="Unable to load results" />
       ) : statusQuery.isPending ? (
-        <CenteredLoader
-          label="Loading analysis results…"
-          ariaLabel="Loading analysis results"
-        />
+        <ResultsSkeleton />
       ) : statusQuery.isError || !isCompleted ? (
         <JobStatusCard jobId={jobId} />
       ) : resultsQuery.isPending ? (
-        <CenteredLoader
-          label="Loading analysis results…"
-          ariaLabel="Loading analysis results"
-        />
+        <ResultsSkeleton />
       ) : resultsQuery.isError ? (
         <RetryableError
           error={resultsQuery.error}
@@ -188,6 +243,13 @@ export function ResultsPage() {
           onClose={handleCloseDrawer}
         />
       ) : null}
+
+      <ExcelPreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Analysis Excel Preview"
+        sheets={previewSheets}
+      />
     </div>
   )
 }

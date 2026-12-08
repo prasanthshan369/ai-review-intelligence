@@ -54,8 +54,9 @@ function RecentAnalysisBanner({
   onDismiss: () => void
 }) {
   return (
-    <div
-      className="flex flex-col gap-3 rounded-xl border border-brand/20 bg-brand/5 p-4 sm:flex-row sm:items-center sm:justify-between"
+    <Card
+      padding="sm"
+      className="flex flex-col gap-3 border-brand/30 bg-surface sm:flex-row sm:items-center sm:justify-between"
       role="region"
       aria-label="Previous analysis"
     >
@@ -67,7 +68,7 @@ function RecentAnalysisBanner({
           <p className="text-sm font-semibold text-text">Previous analysis available</p>
           <p className="mt-0.5 text-xs text-muted">
             Return to your recent results for job{' '}
-            <code title={jobId} className="rounded bg-brand/10 px-1.5 py-0.5 font-mono text-text">
+            <code title={jobId} className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text">
               {jobId.slice(0, 8)}
             </code>{' '}
             without re-uploading.
@@ -77,13 +78,13 @@ function RecentAnalysisBanner({
       <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
         <Link
           to={`/results/${encodeURIComponent(jobId)}`}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           View previous results
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
         <Button
-          variant="ghost"
+          variant="danger"
           size="sm"
           onClick={onDismiss}
           aria-label="Dismiss previous analysis"
@@ -93,7 +94,7 @@ function RecentAnalysisBanner({
           <span className="sr-only sm:not-sr-only">Dismiss</span>
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -179,7 +180,7 @@ export function UploadPage() {
   const skippedRows = createdJob?.row_errors ?? []
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {createdJob ? (
           <Badge variant="success" className="rounded-lg px-3 py-1.5 text-sm">

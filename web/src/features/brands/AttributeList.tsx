@@ -4,7 +4,7 @@ import type { ApiError } from '@/shared/api/errors'
 import type { BrandAttributeItem } from '@/shared/api/types'
 import { Badge } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Card'
-import { CenteredLoader } from '@/shared/ui/CenteredLoader'
+import { Skeleton, SkeletonRegion } from '@/shared/ui/Skeleton'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 import { ScrollArea } from '@/shared/ui/ScrollArea'
 
@@ -35,13 +35,24 @@ export function AttributeList({
 
   if (isPending) {
     return (
-      <div className="flex h-full min-h-48 items-center justify-center">
-        <CenteredLoader
-          contained
-          label="Loading brand attributes…"
-          ariaLabel="Loading brand attributes"
-        />
-      </div>
+      <SkeletonRegion
+        label="Loading brand attributes"
+        className="h-full min-h-48 overflow-hidden rounded-xl border border-border bg-surface"
+      >
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-5 w-8 rounded-full" />
+        </div>
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="flex items-center justify-between gap-4 border-b border-border px-4 py-3"
+          >
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        ))}
+      </SkeletonRegion>
     )
   }
 

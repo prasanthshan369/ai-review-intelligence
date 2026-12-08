@@ -50,8 +50,17 @@ function readChartColors(): ChartColors {
       '--chart-mixed',
       readCssVar(styles, '--mixed', FALLBACK_COLORS.mixed),
     ),
-    border: readCssVar(styles, '--border', FALLBACK_COLORS.border),
-    textMuted: readCssVar(styles, '--text-muted', FALLBACK_COLORS.textMuted),
+    // Charts render inside Card (.bg-surface), so prefer surface-scoped border and muted text tokens.
+    border: readCssVar(
+      styles,
+      '--surface-border',
+      readCssVar(styles, '--border', FALLBACK_COLORS.border),
+    ),
+    textMuted: readCssVar(
+      styles,
+      '--surface-text-muted',
+      readCssVar(styles, '--text-muted', FALLBACK_COLORS.textMuted),
+    ),
   }
 }
 

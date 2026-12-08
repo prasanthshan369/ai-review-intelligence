@@ -14,6 +14,7 @@ import type { JobStatus } from '@/shared/api/types'
 import { Badge, type BadgeVariant } from '@/shared/ui/Badge'
 import { Card } from '@/shared/ui/Card'
 import { CenteredLoader } from '@/shared/ui/CenteredLoader'
+import { Skeleton, SkeletonRegion } from '@/shared/ui/Skeleton'
 import { RetryableError } from '@/shared/ui/RetryableError'
 
 interface JobStatusCardProps {
@@ -63,7 +64,20 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
   }, [isActive])
 
   if (isPending) {
-    return <CenteredLoader label="Loading job status…" />
+    return (
+      <SkeletonRegion
+        label="Loading job status"
+        className="mx-auto w-full max-w-xl space-y-4 rounded-xl border border-border bg-surface p-6"
+      >
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3 w-64" />
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="flex gap-3">
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+      </SkeletonRegion>
+    )
   }
 
   if (isError) {
@@ -83,7 +97,7 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
   const reviewWord = job.total === 1 ? 'review' : 'reviews'
 
   return (
-    <Card>
+    <Card className="flex flex-1 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-text">Analysis Job</h1>
@@ -115,9 +129,10 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
       </dl>
 
       {job.status === 'pending' ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-1 flex-col">
           <CenteredLoader
             contained
+            className="flex-1"
             icon={<Clock className="h-5 w-5" aria-hidden="true" />}
             iconClassName="bg-warning/15 text-warning"
             label={`Job queued for ${job.total} ${reviewWord}…`}
@@ -127,9 +142,10 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
       ) : null}
 
       {job.status === 'running' ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-1 flex-col">
           <CenteredLoader
             contained
+            className="flex-1"
             icon={<Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
             iconClassName="bg-info/15 text-info"
             label={`Analyzing ${job.total} ${reviewWord}…`}
@@ -139,7 +155,7 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
       ) : null}
 
       {job.status === 'completed' ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 flex flex-1 flex-col gap-4">
           <div className="grid grid-cols-3 gap-3 rounded-lg border border-success/30 bg-success/10 p-4 text-sm">
             <div>
               <div className="text-xs font-medium text-success">Total</div>
@@ -154,7 +170,7 @@ export function JobStatusCard({ jobId }: JobStatusCardProps) {
               <div className="mt-0.5 text-lg font-semibold text-text">{job.failed}</div>
             </div>
           </div>
-          <div className="flex justify-end">
+          <div className="mt-auto flex justify-end">
             <Link
               to={`/results/${encodeURIComponent(job.job_id)}`}
               className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"

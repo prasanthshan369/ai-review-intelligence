@@ -82,14 +82,18 @@ export function UploadForm({
         file (up to 5 MB) to run the Review Sentiment &amp; Attribute Intelligence Agent.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 flex flex-1 flex-col gap-4">
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto mt-5 flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 py-2"
+      >
         <label
           htmlFor="excel-upload-input"
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={[
-            'flex min-h-64 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+            // Grows with the card but is capped so it doesn't become a large empty box.
+            'group flex min-h-48 max-h-80 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
             'focus-within:ring-2 focus-within:ring-focus-ring focus-within:ring-offset-2 focus-within:ring-offset-surface',
             isPending ? 'cursor-not-allowed opacity-60' : '',
             isDragging
@@ -109,7 +113,12 @@ export function UploadForm({
               event.target.value = ''
             }}
           />
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand">
+          <div
+            className={[
+              'flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand transition-transform',
+              isDragging ? 'upload-icon-lift' : 'upload-icon-float',
+            ].join(' ')}
+          >
             <Upload className="h-5 w-5" aria-hidden="true" />
           </div>
           <span className="mt-3 text-sm font-medium text-text">

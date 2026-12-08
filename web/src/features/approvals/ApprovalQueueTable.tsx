@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTable } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import {
   approvalQueueColumns,
   approvalQueueFeatures,
@@ -28,14 +28,31 @@ export function ApprovalQueueTable({
   onFilterChange,
   onSelect,
 }: ApprovalQueueTableProps) {
-  const rows = useMemo(() => filterResponses(items, filter), [items, filter])
+  const [search, setSearch] = useState('')
+
+  const rows = useMemo(() => {
+    const filtered = filterResponses(items, filter)
+    const query = search.trim().toLowerCase()
+    if (!query) {
+      return filtered
+    }
+    return filtered.filter((item) => {
+      const replyText = item.reply?.generated_response ?? ''
+      return (
+        item.review_id.toLowerCase().includes(query) ||
+        item.business_name.toLowerCase().includes(query) ||
+        item.review.review_text.toLowerCase().includes(query) ||
+        replyText.toLowerCase().includes(query)
+      )
+    })
+  }, [items, filter, search])
 
   const table = useTable({
     features: approvalQueueFeatures,
     columns: approvalQueueColumns,
     data: rows,
     // 6 single-line rows keep the whole page (tiles, tabs, table, bottom gap) on a laptop screen.
-    initialState: { pagination: { pageIndex: 0, pageSize: 6 } },
+    initialState: { pagination: { pageIndex: 0, pageSize: 7 } },
   })
 
   const pageRows = table.getRowModel().rows
@@ -44,26 +61,46 @@ export function ApprovalQueueTable({
 
   return (
     <Card padding="sm" className="space-y-4">
-      <div role="group" aria-label="Approval queue filter" className="flex flex-wrap gap-2">
-        {QUEUE_FILTERS.map((option) => (
-          <Button
-            key={option}
-            size="sm"
-            variant={option === filter ? 'primary' : 'secondary'}
-            aria-pressed={option === filter}
-            onClick={() => {
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Approval queue filter" className="flex flex-wrap gap-2">
+          {QUEUE_FILTERS.map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              variant={option === filter ? 'primary' : 'secondary'}
+              aria-pressed={option === filter}
+              onClick={() => {
+                table.setPageIndex(0)
+                onFilterChange(option)
+              }}
+            >
+              {option}
+            </Button>
+          ))}
+        </div>
+
+        <label className="relative flex w-full items-center sm:w-64">
+          <Search
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
               table.setPageIndex(0)
-              onFilterChange(option)
+              setSearch(event.target.value)
             }}
-          >
-            {option}
-          </Button>
-        ))}
+            placeholder="Search ID, business, or text…"
+            aria-label="Search approval queue"
+            className="w-full rounded-lg border border-border bg-surface py-1.5 pr-3 pl-8 text-xs text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          />
+        </label>
       </div>
 
-      {/* Fixed height (header + 6 rows) so switching filters or an empty result never
+      {/* Fixed height (header + 7 rows) so switching filters or an empty result never
           makes the page jump; the empty message is centred in the same area. */}
-      <ScrollArea aria-label="Approval queue" className="h-[26rem]">
+      <ScrollArea aria-label="Approval queue" className="h-[29.5rem]">
         <table
           className={`min-w-full divide-y divide-border text-left text-sm ${pageRows.length === 0 ? 'h-full' : ''}`}
         >
@@ -115,7 +152,9 @@ export function ApprovalQueueTable({
                 >
                   {items.length === 0
                     ? 'No generated responses yet.'
-                    : `No responses match the "${filter}" filter.`}
+                    : search.trim()
+                      ? 'No responses match your search.'
+                      : `No responses match the "${filter}" filter.`}
                 </td>
               </tr>
             ) : (
@@ -134,7 +173,7 @@ export function ApprovalQueueTable({
                   className="cursor-pointer transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
                 >
                   {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-3 align-top">
+                    <td key={cell.id} className="px-4 py-2.5 align-top">
                       <table.FlexRender cell={cell} />
                     </td>
                   ))}

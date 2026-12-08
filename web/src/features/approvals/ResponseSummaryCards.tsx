@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react'
 import type {
   HistoryFilter,
   QueueFilter,
@@ -72,11 +73,17 @@ export function ResponseSummaryCards({ counts, active, onSelect }: ResponseSumma
   ]
 
   return (
-    <section aria-label="Response summary" className="space-y-2">
-      <p className="text-sm text-muted">
-        {counts.total} {counts.total === 1 ? 'response' : 'responses'} · {counts.rejected}{' '}
-        rejected
-      </p>
+    <section aria-label="Response summary" className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <p className="inline-flex items-center rounded-full border border-brand/15 bg-brand/5 px-2.5 py-0.5 font-medium text-text">
+          {counts.total} {counts.total === 1 ? 'response' : 'responses'} · {counts.rejected}{' '}
+          rejected
+        </p>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-info/25 bg-info/10 px-2.5 py-0.5 font-medium text-info">
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Click a tile to filter · Click a row to review &amp; approve
+        </span>
+      </div>
       {/* One navy dashboard strip. The selected tile is inverted (the page's other colour)
           so it stands out; the rest stay calm navy. */}
       <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface p-1.5 sm:grid-cols-3 lg:grid-cols-5">
@@ -89,7 +96,7 @@ export function ResponseSummaryCards({ counts, active, onSelect }: ResponseSumma
               aria-pressed={isActive}
               onClick={() => onSelect(tile.target)}
               className={[
-                'rounded-lg p-4 text-left transition-colors',
+                'rounded-lg px-4 py-3 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
                 isActive ? 'tile-active' : 'hover:bg-surface-muted',
               ].join(' ')}

@@ -3,7 +3,9 @@ import { Info } from 'lucide-react'
 import { AddAttributeForm } from '@/features/brands/AddAttributeForm'
 import { AttributeList } from '@/features/brands/AttributeList'
 import { extractCategories } from '@/features/brands/attributeTree'
+import { BrandVoiceForm } from '@/features/brands/BrandVoiceForm'
 import { useBrandAttributes } from '@/features/brands/useBrandAttributes'
+import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 
 const BRAND_STORAGE_KEY = 'brand_settings_last_brand'
@@ -20,6 +22,7 @@ export function BrandSettingsPage() {
   const [brandInput, setBrandInput] = useState<string>(readSavedBrand)
   const [debouncedBrand, setDebouncedBrand] = useState<string>(() => readSavedBrand())
   const [selectedCategory, setSelectedCategory] = useState('')
+  const [section, setSection] = useState<'attributes' | 'voice'>('attributes')
 
   useEffect(() => {
     const trimmed = brandInput.trim()
@@ -58,12 +61,38 @@ export function BrandSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title text-xl font-semibold tracking-tight text-text">Brand Settings</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-          <Info className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
-          <span>New attributes apply to jobs uploaded after you add them.</span>
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title text-xl font-semibold tracking-tight text-text">Brand Settings</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+            <Info className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
+            <span>
+              {section === 'attributes'
+                ? 'New attributes apply to jobs uploaded after you add them.'
+                : 'Brand voice settings apply to reply jobs generated for this brand.'}
+            </span>
+          </p>
+        </div>
+        <div role="tablist" aria-label="Brand settings sections" className="flex items-center gap-2">
+          <Button
+            role="tab"
+            size="sm"
+            variant={section === 'attributes' ? 'primary' : 'secondary'}
+            aria-selected={section === 'attributes'}
+            onClick={() => setSection('attributes')}
+          >
+            Attributes (Agent 3)
+          </Button>
+          <Button
+            role="tab"
+            size="sm"
+            variant={section === 'voice' ? 'primary' : 'secondary'}
+            aria-selected={section === 'voice'}
+            onClick={() => setSection('voice')}
+          >
+            Brand Voice (Agent 4)
+          </Button>
+        </div>
       </div>
 
       <Card padding="sm">
@@ -108,25 +137,31 @@ export function BrandSettingsPage() {
         </div>
       </Card>
 
-      {/* Two equal panels: same width and the same fixed height; each scrolls inside. */}
-      <div className="grid grid-cols-1 gap-6 lg:h-[36rem] lg:grid-cols-2">
-        <div className="min-h-0 lg:h-full">
-          <AttributeList
-            brandName={activeBrand}
-            items={filteredAttributesQuery.data}
-            isPending={filteredAttributesQuery.isPending}
-            isError={filteredAttributesQuery.isError}
-            error={filteredAttributesQuery.error}
-          />
+      {section === 'attributes' ? (
+        /* Two equal panels: fill remaining viewport height down to the bottom outer gap; each scrolls inside. */
+        <div className="grid grid-cols-1 gap-6 lg:h-[calc(100dvh-19.25rem)] lg:min-h-[28rem] lg:grid-cols-2">
+          <div className="min-h-0 lg:h-full">
+            <AttributeList
+              brandName={activeBrand}
+              items={filteredAttributesQuery.data}
+              isPending={filteredAttributesQuery.isPending}
+              isError={filteredAttributesQuery.isError}
+              error={filteredAttributesQuery.error}
+            />
+          </div>
+          <div className="min-h-0 lg:h-full">
+            <AddAttributeForm
+              brandName={activeBrand}
+              categories={categories}
+              allAttributes={allAttributesQuery.data ?? []}
+            />
+          </div>
         </div>
-        <div className="min-h-0 lg:h-full">
-          <AddAttributeForm
-            brandName={activeBrand}
-            categories={categories}
-            allAttributes={allAttributesQuery.data ?? []}
-          />
+      ) : (
+        <div className="lg:h-[calc(100dvh-19.25rem)] lg:min-h-[28rem]">
+          <BrandVoiceForm brandName={activeBrand} />
         </div>
-      </div>
+      )}
     </div>
   )
 }

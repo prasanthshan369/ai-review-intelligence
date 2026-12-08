@@ -246,3 +246,40 @@
     outline-offset: 2px;
   }
 }
+
+/* Upload drop-zone icon: a gentle float while idle and a quicker lift while a file is
+   dragged over. Disabled for users who prefer reduced motion. */
+@keyframes upload-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes upload-lift {
+  0%,
+  100% {
+    transform: translateY(-6px) scale(1.08);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.12);
+  }
+}
+
+.upload-icon-float {
+  animation: upload-float 2.4s ease-in-out infinite;
+}
+
+.upload-icon-lift {
+  animation: upload-lift 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-icon-float,
+  .upload-icon-lift {
+    animation: none;
+  }
+}

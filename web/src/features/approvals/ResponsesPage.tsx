@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { Eye } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { ApprovalQueueTable } from '@/features/approvals/ApprovalQueueTable'
 import { PublishingHistoryTable } from '@/features/approvals/PublishingHistoryTable'
@@ -17,9 +18,12 @@ import { useResponseJob, useResponses } from '@/features/approvals/useResponses'
 import { RESPONSE_LIST_LIMIT } from '@/shared/api/responses'
 import type { ResponseItem } from '@/shared/api/types'
 import { Badge } from '@/shared/ui/Badge'
+import { Button } from '@/shared/ui/Button'
 import { DemoDataBadge } from '@/shared/ui/DemoDataBadge'
+import { ResponsesSkeleton } from '@/features/approvals/ResponsesSkeleton'
 import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
+import { ExcelPreviewModal, type ExcelPreviewSheet } from '@/shared/ui/ExcelPreviewModal'
 import { RetryableError } from '@/shared/ui/RetryableError'
 
 function JobProgress({ jobId }: { jobId: string }) {
@@ -61,6 +65,7 @@ export function ResponsesPage() {
   const [filter, setFilter] = useState<QueueFilter>('Pending')
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('All')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
   const jobQuery = useResponseJob(jobId)
@@ -69,6 +74,66 @@ export function ResponsesPage() {
   const items = useMemo(() => responsesQuery.data ?? [], [responsesQuery.data])
   const counts = useMemo(() => computeResponseCounts(items), [items])
   const selected = items.find((item) => item.id === selectedId) ?? null
+
+  const previewSheets = useMemo<ExcelPreviewSheet[]>(() => {
+    if (items.length === 0) {
+      return []
+    }
+    const responseRows = items.map((item) => [
+      item.review_id,
+      item.business_name,
+      item.review_sentiment,
+      item.reply?.generated_response ?? item.error_details ?? '—',
+      item.guardrail_status,
+      item.approval_status,
+      item.publishing_status,
+    ])
+    const noteRows = items.map((item) => [
+      item.review_id,
+      item.attempts,
+      item.uniqueness?.uniqueness_score !== null && item.uniqueness?.uniqueness_score !== undefined
+        ? item.uniqueness.uniqueness_score.toFixed(2)
+        : null,
+      item.reply?.contextual_relevance !== null && item.reply?.contextual_relevance !== undefined
+        ? item.reply.contextual_relevance.toFixed(2)
+        : null,
+      item.uniqueness?.max_similarity !== null && item.uniqueness?.max_similarity !== undefined
+        ? item.uniqueness.max_similarity.toFixed(2)
+        : null,
+      item.approval_required,
+      (item.manual_review_reasons ?? []).join('; '),
+      item.auto_approved,
+    ])
+    return [
+      {
+        name: 'Review Responses',
+        columns: [
+          'Review ID',
+          'Business Name',
+          'Sentiment',
+          'Generated Reply',
+          'Guardrail',
+          'Approval Status',
+          'Publishing Status',
+        ],
+        rows: responseRows,
+      },
+      {
+        name: 'Review Notes',
+        columns: [
+          'Review ID',
+          'Attempts',
+          'Uniqueness',
+          'Contextual Relevance',
+          'Max Similarity',
+          'Approval Required',
+          'Manual Review Reasons',
+          'Auto Approved',
+        ],
+        rows: noteRows,
+      },
+    ]
+  }, [items])
 
   const handleSummarySelect = useCallback((target: SummaryTarget) => {
     setTab(target.tab)
@@ -90,7 +155,7 @@ export function ResponsesPage() {
   }, [])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="page-title text-xl font-semibold tracking-tight text-text">
@@ -116,13 +181,21 @@ export function ResponsesPage() {
             {jobQuery.data?.is_demo ? <DemoDataBadge /> : null}
           </p>
         </div>
-        {jobId && jobReady ? <ResponseExcelButton jobId={jobId} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {jobReady && items.length > 0 ? (
+            <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              Preview Excel
+            </Button>
+          ) : null}
+          {jobId && jobReady ? <ResponseExcelButton jobId={jobId} /> : null}
+        </div>
       </div>
 
       {jobId ? <JobProgress jobId={jobId} /> : null}
 
       {!jobReady ? null : responsesQuery.isPending ? (
-        <CenteredLoader label="Loading responses…" ariaLabel="Loading responses" />
+        <ResponsesSkeleton />
       ) : responsesQuery.isError ? (
         <RetryableError
           error={responsesQuery.error}
@@ -198,6 +271,13 @@ export function ResponsesPage() {
       )}
 
       {selected ? <ResponseDrawer item={selected} onClose={handleClose} /> : null}
+
+      <ExcelPreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Responses Excel Preview"
+        sheets={previewSheets}
+      />
     </div>
   )
 }
