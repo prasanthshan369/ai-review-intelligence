@@ -79,7 +79,7 @@ export function UploadForm({
       </h1>
       <p className="mt-1 text-sm text-muted">
         Upload an <code className="rounded bg-surface-muted px-1 py-0.5 text-xs text-text">.xlsx</code>{' '}
-        file (up to 5 MB) to start Review Intelligence sentiment and attribute analysis.
+        file (up to 5 MB) to run the Review Sentiment &amp; Attribute Intelligence Agent.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">

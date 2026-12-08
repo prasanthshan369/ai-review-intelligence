@@ -1,6 +1,7 @@
 import { CheckCircle2, RotateCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
+import { HowItWorks } from '@/features/upload/HowItWorks'
 import { UploadForm } from '@/features/upload/UploadForm'
 import { useCreateExcelJob } from '@/features/upload/useCreateExcelJob'
 import type { RowError } from '@/shared/api/types'
@@ -62,13 +63,16 @@ export function UploadPage() {
 
   if (!activeJobId) {
     return (
-      <UploadForm
-        onSubmitFile={handleSubmitFile}
-        isPending={uploadMutation.isPending}
-        uploadPercent={uploadMutation.uploadPercent}
-        error={uploadMutation.error}
-        onClearError={uploadMutation.reset}
-      />
+      <div className="space-y-6">
+        <UploadForm
+          onSubmitFile={handleSubmitFile}
+          isPending={uploadMutation.isPending}
+          uploadPercent={uploadMutation.uploadPercent}
+          error={uploadMutation.error}
+          onClearError={uploadMutation.reset}
+        />
+        <HowItWorks />
+      </div>
     )
   }
 

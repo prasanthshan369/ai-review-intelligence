@@ -41,12 +41,12 @@ export const reviewTableColumns = columnHelper.columns([
   columnHelper.accessor('review_id', {
     header: 'Review ID',
     sortFn: 'alphanumeric',
-    cell: (ctx) => <span className="font-mono text-xs font-medium text-text">{ctx.getValue()}</span>,
+    cell: (ctx) => <span className="font-mono text-sm font-medium text-text">{ctx.getValue()}</span>,
   }),
   columnHelper.accessor('business_name', {
     header: 'Business',
     sortFn: 'alphanumeric',
-    cell: (ctx) => <span className="text-xs text-text">{ctx.getValue()}</span>,
+    cell: (ctx) => <span className="text-sm text-text">{ctx.getValue()}</span>,
   }),
   columnHelper.accessor('star_rating', {
     header: 'Stars',
@@ -54,7 +54,7 @@ export const reviewTableColumns = columnHelper.columns([
     sortUndefined: 'last',
     cell: (ctx) => {
       const val = ctx.getValue()
-      return <span className="font-mono text-xs text-text">{val !== null ? `${val} ★` : '—'}</span>
+      return <span className="font-mono text-sm text-text">{val !== null ? `${val} ★` : '—'}</span>
     },
   }),
   columnHelper.accessor('review_text', {
@@ -63,7 +63,7 @@ export const reviewTableColumns = columnHelper.columns([
     cell: (ctx) => {
       const text = ctx.getValue()
       return (
-        <p className="line-clamp-2 max-w-md text-xs text-muted">
+        <p className="line-clamp-2 max-w-md text-sm text-muted">
           {text || 'Review text unavailable'}
         </p>
       )
@@ -77,7 +77,7 @@ export const reviewTableColumns = columnHelper.columns([
     cell: (ctx) => {
       const sentiment = ctx.getValue()
       if (!sentiment) {
-        return <span className="text-xs text-muted">—</span>
+        return <span className="text-sm text-muted">—</span>
       }
       return <Badge variant={SENTIMENT_BADGE_VARIANTS[sentiment]}>{sentiment}</Badge>
     },
@@ -89,7 +89,7 @@ export const reviewTableColumns = columnHelper.columns([
     cell: (ctx) => {
       const val = ctx.getValue()
       return (
-        <span className="font-mono text-xs text-text">
+        <span className="font-mono text-sm text-text">
           {val !== null ? `${Math.round(val * 100)}%` : '—'}
         </span>
       )
@@ -98,7 +98,7 @@ export const reviewTableColumns = columnHelper.columns([
   columnHelper.accessor('attributeCount', {
     header: 'Attributes',
     sortFn: 'basic',
-    cell: (ctx) => <span className="font-mono text-xs text-text">{ctx.getValue()}</span>,
+    cell: (ctx) => <span className="font-mono text-sm text-text">{ctx.getValue()}</span>,
   }),
   columnHelper.accessor('status', {
     header: 'Status',

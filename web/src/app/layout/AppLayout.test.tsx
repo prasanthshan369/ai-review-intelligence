@@ -1,0 +1,21 @@
+import { screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '@/app/layout/AppLayout'
+import { renderWithProviders } from '@/test/renderWithProviders'
+
+vi.mock('@/shared/api/health', () => ({
+  getHealth: vi.fn().mockResolvedValue({ status: 'ok', database: 'ok' }),
+}))
+
+describe('AppLayout', () => {
+  it('uses short navigation labels that point to each page', () => {
+    renderWithProviders(<AppLayout />)
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    const links = Array.from(nav.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])
+    expect(links).toEqual([
+      ['Upload & Analyse', '/'],
+      ['Replies & Approvals', '/responses'],
+      ['Brand Settings', '/brands'],
+    ])
+  })
+})

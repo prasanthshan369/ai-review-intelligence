@@ -3,6 +3,7 @@ import { Download, Loader2 } from 'lucide-react'
 import { downloadJobExcel } from '@/shared/api/reviewIntelligence'
 import { Button } from '@/shared/ui/Button'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
+import { saveBlob } from '@/shared/utils/saveBlob'
 
 interface DownloadExcelButtonProps {
   jobId: string
@@ -11,22 +12,13 @@ interface DownloadExcelButtonProps {
 export function DownloadExcelButton({ jobId }: DownloadExcelButtonProps) {
   const mutation = useMutation({
     mutationFn: () => downloadJobExcel(jobId),
-    onSuccess: ({ blob, filename }) => {
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = filename
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
-    },
+    onSuccess: ({ blob, filename }) => saveBlob(blob, filename),
   })
 
   return (
     <div className="space-y-2">
       <Button
-        variant="primary"
+        variant="secondary"
         onClick={() => mutation.mutate()}
         disabled={mutation.isPending}
       >

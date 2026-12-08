@@ -128,6 +128,271 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/response/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Response Job
+         * @description Generate replies for a completed review-intelligence job, reusing its stored analysis.
+         *
+         *     Reviews whose reply is already Published are skipped.
+         */
+        post: operations["create_response_job_response_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job
+         * @description Status and counters of an Agent 4 job.
+         */
+        get: operations["get_job_response_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/jobs/{job_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job Results
+         * @description Per-review responses (current approval/publishing state) of a completed job.
+         */
+        get: operations["get_job_results_response_jobs__job_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/jobs/{job_id}/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Job Excel
+         * @description PDF Agent 4 output workbook (Review Responses + Review Notes).
+         */
+        get: operations["download_job_excel_response_jobs__job_id__excel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Items
+         * @description Approval queue: filter by `approval_status=Pending` (and optionally a job).
+         */
+        get: operations["list_items_response_responses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/responses/{response_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Item */
+        get: operations["get_item_response_responses__response_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit
+         * @description Replace the reply text; guardrail rules and uniqueness are re-checked and the reply
+         *     returns to Pending, so it needs an explicit approval.
+         */
+        patch: operations["edit_response_responses__response_id__patch"];
+        trace?: never;
+    };
+    "/response/responses/{response_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Pending -> Approved (also for Flagged replies: this is the human sign-off).
+         */
+        post: operations["approve_response_responses__response_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/responses/{response_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Pending or unpublished Approved -> Rejected; the reply leaves uniqueness history.
+         */
+        post: operations["reject_response_responses__response_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/responses/{response_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publish an Approved reply through the **Mock** GBP publisher (nothing reaches Google).
+         *
+         *     A publish failure is returned as `publishing_status=Failed` with `error_details`.
+         */
+        post: operations["publish_response_responses__response_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/brand-voices/{brand_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brand Voice */
+        get: operations["get_brand_voice_response_brand_voices__brand_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/brand-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Brand Voice
+         * @description Create or replace a brand's voice (tone, guidelines, templates, thresholds).
+         */
+        put: operations["put_brand_voice_response_brand_voices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/gbp/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Gbp Locations
+         * @description Locations offered by the **Mock** GBP review source (no Google API call).
+         */
+        get: operations["list_gbp_locations_response_gbp_locations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/gbp/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Gbp Reviews
+         * @description Import reviews from the **Mock** GBP source and start the review-intelligence analysis.
+         *
+         *     When it completes, call `POST /response/jobs` with the returned job id to generate replies.
+         */
+        post: operations["import_gbp_reviews_response_gbp_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -175,6 +440,12 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /**
+         * ApprovalStatus
+         * @description Human approval state of a generated response (PDF Agent 4 output column).
+         * @enum {string}
+         */
+        ApprovalStatus: "Pending" | "Approved" | "Rejected";
         /**
          * AttributeCreate
          * @description Request payload to add a custom attribute for a brand and category.
@@ -279,6 +550,97 @@ export interface components {
             /** Is Custom */
             is_custom: boolean;
         };
+        /**
+         * BrandVoice
+         * @description Brand communication guidelines, templates and language preference (PDF FR 10-11, D).
+         */
+        BrandVoice: {
+            /** Brand Name */
+            brand_name: string;
+            /**
+             * Tone
+             * @default warm and professional
+             */
+            tone: string;
+            /** Communication Guidelines */
+            communication_guidelines?: string | null;
+            /** Response Templates */
+            response_templates?: string[];
+            /** Preferred Vocabulary */
+            preferred_vocabulary?: string[];
+            /** Avoid Phrases */
+            avoid_phrases?: string[];
+            /** Preferred Language */
+            preferred_language?: string | null;
+            /** Similarity Threshold */
+            similarity_threshold?: number | null;
+            /** Auto Approve Positive */
+            auto_approve_positive?: boolean | null;
+        };
+        /**
+         * GBPImportRequest
+         * @description GBP location ids to import reviews from (Mock GBP source).
+         */
+        GBPImportRequest: {
+            /** Location Ids */
+            location_ids: string[];
+        };
+        /**
+         * GBPLocations
+         * @description Locations available from the Mock GBP review source.
+         */
+        GBPLocations: {
+            /** Location Ids */
+            location_ids: string[];
+            /**
+             * Source
+             * @default mock
+             * @constant
+             */
+            source: "mock";
+        };
+        /**
+         * GeneratedReply
+         * @description Structured LLM generation output, following the PDF section D prompt OUTPUT list.
+         */
+        GeneratedReply: {
+            /** Generated Response */
+            generated_response: string;
+            /** Response Language */
+            response_language: string;
+            /** Contextual Relevance */
+            contextual_relevance: number;
+            /** Approval Required */
+            approval_required: boolean;
+            /** Manual Review Reason */
+            manual_review_reason?: string | null;
+        };
+        /**
+         * GuardrailCategory
+         * @description Guardrail rule categories taken from PDF Agent 4 section C and its additional rules.
+         * @enum {string}
+         */
+        GuardrailCategory: "Refund or Compensation Promise" | "Unauthorized Commitment" | "Legal Complaint" | "Medical Complaint" | "Financial Complaint" | "Abusive Language" | "Argumentative" | "Personal Information" | "Confidential Information" | "Unsupported Claim" | "Misleading Promotion" | "Internal Process" | "Unexpected Script";
+        /**
+         * GuardrailFinding
+         * @description One guardrail violation, raised either by a regex rule or by the LLM judge.
+         */
+        GuardrailFinding: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "rule" | "llm";
+            category: components["schemas"]["GuardrailCategory"];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * GuardrailStatus
+         * @description Guardrail outcome for a generated response (PDF Agent 4 output column).
+         * @enum {string}
+         */
+        GuardrailStatus: "Passed" | "Flagged";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -337,6 +699,10 @@ export interface components {
             failed: number;
             /** Reviews */
             reviews?: components["schemas"]["ReviewContext"][];
+            /** Not Mentioned Attributes */
+            not_mentioned_attributes?: {
+                [key: string]: string[];
+            };
         };
         /**
          * JobStatus
@@ -372,6 +738,152 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+        };
+        /**
+         * PublishingStatus
+         * @description GBP publishing state of a generated response (PDF Agent 4 output column).
+         * @enum {string}
+         */
+        PublishingStatus: "Pending" | "Published" | "Failed";
+        /**
+         * ResponseEdit
+         * @description Human-edited reply text; it returns to Pending and needs explicit approval.
+         */
+        ResponseEdit: {
+            /** Generated Response */
+            generated_response: string;
+        };
+        /**
+         * ResponseItem
+         * @description One stored Agent 4 response with its row id (approval actions) and review context.
+         */
+        ResponseItem: {
+            /** Review Id */
+            review_id: string;
+            /** Business Name */
+            business_name: string;
+            review_sentiment?: components["schemas"]["Sentiment"] | null;
+            status: components["schemas"]["RowStatus"];
+            /** Response Id */
+            response_id?: string | null;
+            reply?: components["schemas"]["GeneratedReply"] | null;
+            uniqueness?: components["schemas"]["UniquenessResult"] | null;
+            /**
+             * Store Check Skipped
+             * @default false
+             */
+            store_check_skipped: boolean;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            guardrail_status?: components["schemas"]["GuardrailStatus"] | null;
+            /** Guardrail Findings */
+            guardrail_findings?: components["schemas"]["GuardrailFinding"][];
+            /**
+             * Approval Required
+             * @default false
+             */
+            approval_required: boolean;
+            /** Manual Review Reasons */
+            manual_review_reasons?: string[];
+            /** @default Pending */
+            approval_status: components["schemas"]["ApprovalStatus"];
+            /**
+             * Auto Approved
+             * @default false
+             */
+            auto_approved: boolean;
+            /**
+             * Low Uniqueness
+             * @default false
+             */
+            low_uniqueness: boolean;
+            /** @default Pending */
+            publishing_status: components["schemas"]["PublishingStatus"];
+            /** Published At */
+            published_at?: string | null;
+            /** Published Reply Id */
+            published_reply_id?: string | null;
+            /** Error Details */
+            error_details?: string | null;
+            /**
+             * Edited
+             * @default false
+             */
+            edited: boolean;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /**
+             * Processing Date
+             * Format: date-time
+             */
+            processing_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            review: components["schemas"]["ReviewContext"];
+        };
+        /**
+         * ResponseJobCreate
+         * @description Start Agent 4 on the reviews of a completed Agent 3 job (reusing its stored analysis).
+         */
+        ResponseJobCreate: {
+            /**
+             * Review Intelligence Job Id
+             * Format: uuid
+             */
+            review_intelligence_job_id: string;
+        };
+        /**
+         * ResponseJobCreated
+         * @description Accepted Agent 4 job; reviews whose reply is already Published are skipped.
+         */
+        ResponseJobCreated: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Accepted */
+            accepted: number;
+            /** Skipped Published */
+            skipped_published?: string[];
+        };
+        /**
+         * ResponseJobResults
+         * @description Completed Agent 4 job: per-review responses plus the bulk summary counts.
+         */
+        ResponseJobResults: {
+            /** Results */
+            results: components["schemas"]["ResponseItem"][];
+            /** Total */
+            total: number;
+            /** Succeeded */
+            succeeded: number;
+            /** Failed */
+            failed: number;
+            /** Flagged */
+            flagged: number;
+            /** Approval Required */
+            approval_required: number;
+            /** Auto Approved */
+            auto_approved: number;
+            /** Low Uniqueness */
+            low_uniqueness: number;
+        };
+        /**
+         * ResponseReject
+         * @description Optional reason recorded with a rejection.
+         */
+        ResponseReject: {
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * ReviewAnalysis
@@ -464,6 +976,22 @@ export interface components {
          * @enum {string}
          */
         Sentiment: "Positive" | "Negative" | "Neutral" | "Mixed";
+        /**
+         * UniquenessResult
+         * @description Embedding-similarity outcome against brand-scoped history (M1).
+         */
+        UniquenessResult: {
+            /** Max Similarity */
+            max_similarity: number;
+            /** Store Max Similarity */
+            store_max_similarity: number;
+            /** Uniqueness Score */
+            uniqueness_score: number;
+            /** Threshold */
+            threshold: number;
+            /** Most Similar Response Id */
+            most_similar_response_id?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -710,6 +1238,666 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    create_response_job_response_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseJobCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseJobCreated"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No reviews left to respond to */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_job_response_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_job_results_response_jobs__job_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseJobResults"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_job_excel_response_jobs__job_id__excel_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_items_response_responses_get: {
+        parameters: {
+            query?: {
+                approval_status?: components["schemas"]["ApprovalStatus"] | null;
+                job_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_response_responses__response_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    edit_response_responses__response_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_response_responses__response_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reject_response_responses__response_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResponseReject"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    publish_response_responses__response_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_brand_voice_response_brand_voices__brand_name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandVoice"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_brand_voice_response_brand_voices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandVoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandVoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_gbp_locations_response_gbp_locations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GBPLocations"];
+                };
+            };
+        };
+    };
+    import_gbp_reviews_response_gbp_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GBPImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCreated"];
+                };
+            };
+            /** @description Unknown GBP location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or duplicate GBP review data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Gemini or the Mock GBP source is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

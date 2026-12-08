@@ -96,4 +96,19 @@ describe('EvidenceDrawer', () => {
     expect(screen.queryByText('Overall Analysis')).not.toBeInTheDocument()
     expect(screen.queryByText(/Full review/i)).not.toBeInTheDocument()
   })
+
+  it('lists configured attributes the review did not mention', () => {
+    renderWithProviders(
+      <EvidenceDrawer row={successRow} notMentioned={['Pricing', 'Ambience']} onClose={vi.fn()} />,
+    )
+    const section = screen.getByRole('region', { name: 'Not mentioned attributes' })
+    expect(section).toHaveTextContent('Not mentioned (2) · no sentiment assumed')
+    expect(section).toHaveTextContent('Pricing')
+    expect(section).toHaveTextContent('Ambience')
+  })
+
+  it('hides the not-mentioned section when the list is empty', () => {
+    renderWithProviders(<EvidenceDrawer row={successRow} onClose={vi.fn()} />)
+    expect(screen.queryByRole('region', { name: 'Not mentioned attributes' })).toBeNull()
+  })
 })

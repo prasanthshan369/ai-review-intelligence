@@ -6,50 +6,54 @@
 :root {
   color-scheme: light;
 
-  --bg: #eef2f6;
+  /* Light theme matched to the ProManage site colour scheme (colours only, no assets):
+     cobalt primary buttons, navy text, white cards on a faint blue-white page, cyan accent
+     for informational badges. Status colours are functional (the site has none), muted,
+     and every text colour keeps WCAG AA (>= 4.5:1) on white, the page and its badge tint. */
+  --bg: #f4f6fc;
   --surface: #ffffff;
-  --surface-muted: #e8eef5;
-  --border: #cbd5e1;
-  --text: #0f172a;
-  --text-muted: #3f4f66;
+  --surface-muted: #eaeffa;
+  --border: #d3dbef;
+  --text: #0a1a4f;
+  --text-muted: #4b5a86;
 
-  /* replace with ProManage accent from their site */
-  --brand: #2563eb;
-  --brand-hover: #1d4ed8;
+  --brand: #2b5be8;
+  --brand-hover: #1e46c9;
   --brand-foreground: #ffffff;
-  --focus-ring: #2563eb;
+  --focus-ring: #2b5be8;
 
-  --positive: #15803d;
-  --negative: #b91c1c;
-  --neutral: #334155;
-  --mixed: #b45309;
+  --positive: #1f7a4d;
+  --negative: #b42318;
+  --neutral: #475467;
+  --mixed: #9a5b13;
 
-  --chart-positive: #16a34a;
-  --chart-negative: #dc2626;
-  --chart-neutral: #64748b;
-  --chart-mixed: #f59e0b;
+  --chart-positive: #3f9a6b;
+  --chart-negative: #d0574c;
+  --chart-neutral: #8a94a3;
+  --chart-mixed: #d49a3a;
 
-  --success: #15803d;
-  --warning: #b45309;
-  --danger: #b91c1c;
-  --info: #1d4ed8;
+  --success: #1f7a4d;
+  --warning: #9a5b13;
+  --danger: #b42318;
+  --info: #0a6e80;
 }
 
 .dark {
   color-scheme: dark;
 
-  --bg: #0b1220;
-  --surface: #111a2e;
-  --surface-muted: #18233c;
-  --border: #26334d;
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
+  /* Dark theme: the site's deep navy sections as page and card surfaces, lighter cobalt
+     primary (navy text on it for contrast), cyan accent. */
+  --bg: #050d2b;
+  --surface: #0a1a4f;
+  --surface-muted: #10256b;
+  --border: #1f357d;
+  --text: #f2f5ff;
+  --text-muted: #a9b6dd;
 
-  /* replace with ProManage accent from their site */
-  --brand: #60a5fa;
-  --brand-hover: #93c5fd;
-  --brand-foreground: #0b1220;
-  --focus-ring: #60a5fa;
+  --brand: #5b84ff;
+  --brand-hover: #7d9dff;
+  --brand-foreground: #050d2b;
+  --focus-ring: #5b84ff;
 
   --positive: #4ade80;
   --negative: #f87171;
@@ -64,7 +68,7 @@
   --success: #4ade80;
   --warning: #fbbf24;
   --danger: #f87171;
-  --info: #60a5fa;
+  --info: #22d3ee;
 }
 
 @theme inline {
@@ -101,4 +105,11 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
+
+/* ProManage signature gradient, used only for the Upload page "How it works" banner.
+   White text keeps >= 5:1 contrast even at the lightest stop (#0062ff). */
+@utility hero-gradient {
+  background-image: linear-gradient(180deg, #0062ff, #002764);
+  color: #ffffff;
 }

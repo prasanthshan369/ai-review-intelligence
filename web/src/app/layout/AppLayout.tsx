@@ -1,38 +1,46 @@
-import { SlidersHorizontal, Upload } from 'lucide-react'
+import { MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { HealthBadge } from '@/app/layout/HealthBadge'
 import { ThemeToggle } from '@/app/layout/ThemeToggle'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
-    'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
     isActive
       ? 'bg-brand text-brand-foreground'
       : 'text-muted hover:bg-surface-muted hover:text-text',
   ].join(' ')
 
+// Short labels keep the header to one row on desktop (two on phones); full agent names are
+// the page titles.
+const NAV_ITEMS = [
+  // Review analysis results open from an upload (/results/:jobId), so there is no list page.
+  { to: '/', label: 'Upload & Analyse', icon: Upload, end: true },
+  { to: '/responses', label: 'Replies & Approvals', icon: MessageSquareReply, end: false },
+  { to: '/brands', label: 'Brand Settings', icon: SlidersHorizontal, end: false },
+] as const
+
 export function AppLayout() {
   return (
     <div className="min-h-screen bg-bg text-text">
       <header className="border-b border-border bg-surface">
-        <div className="flex w-full flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-6">
-            <span className="text-base font-semibold tracking-tight text-text">
-              AI Review Intelligence
-            </span>
-            <nav aria-label="Main navigation" className="flex items-center gap-2">
-              <NavLink to="/" end className={navLinkClass}>
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Upload
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 lg:px-8">
+          <span className="hidden shrink-0 text-base font-semibold tracking-tight text-text lg:inline">
+            AI Review Intelligence
+          </span>
+          <nav
+            aria-label="Main navigation"
+            className="order-last flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1"
+          >
+            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              <NavLink key={to} to={to} end={end} className={navLinkClass}>
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
               </NavLink>
-              <NavLink to="/brands" className={navLinkClass}>
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                Brand Settings
-              </NavLink>
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
+            ))}
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 sm:gap-3">
             <HealthBadge />
             <ThemeToggle />
           </div>

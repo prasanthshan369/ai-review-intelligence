@@ -3,6 +3,12 @@ export const reviewIntelligenceKeys = {
   results: (id: string) => ['review-intelligence', 'results', id] as const,
 }
 
+export const responseKeys = {
+  all: ['response'] as const,
+  job: (id: string) => ['response', 'job', id] as const,
+  list: (jobId: string | null) => ['response', 'list', jobId ?? 'all'] as const,
+}
+
 export const brandKeys = {
   all: (brand: string) => ['brands', brand.trim()] as const,
   attributes: (brand: string, category?: string) => {

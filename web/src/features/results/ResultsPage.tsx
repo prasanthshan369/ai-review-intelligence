@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
 import { useJobStatus } from '@/features/jobs/useJobStatus'
 import { AttributeBars } from '@/features/results/AttributeBars'
+import { GenerateRepliesButton } from '@/features/approvals/GenerateRepliesButton'
 import { DownloadExcelButton } from '@/features/results/DownloadExcelButton'
 import { EvidenceDrawer } from '@/features/results/EvidenceDrawer'
 import { RecurringLists } from '@/features/results/RecurringLists'
@@ -101,7 +102,7 @@ export function ResultsPage() {
             Analysis Results
           </h1>
           <p className="mt-0.5 text-xs text-muted">
-            Job{' '}
+            Review Sentiment &amp; Attribute Intelligence Agent · Job{' '}
             <code
               title={jobId}
               className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text"
@@ -120,6 +121,8 @@ export function ResultsPage() {
             Back to upload
           </Link>
           {jobId && isCompleted ? <DownloadExcelButton jobId={jobId} /> : null}
+          {/* The next step after analysis, so it is the primary action. */}
+          {jobId && isCompleted ? <GenerateRepliesButton reviewIntelligenceJobId={jobId} /> : null}
         </div>
       </div>
 
@@ -172,6 +175,7 @@ export function ResultsPage() {
         <EvidenceDrawer
           key={selectedRow.review_id}
           row={selectedRow}
+          notMentioned={resultsQuery.data?.not_mentioned_attributes?.[selectedRow.review_id] ?? []}
           onClose={handleCloseDrawer}
         />
       ) : null}

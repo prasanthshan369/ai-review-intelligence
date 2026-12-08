@@ -11,10 +11,12 @@ import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 
 interface EvidenceDrawerProps {
   row: ReviewRow
+  /** Configured attributes this review did not mention (PDF A.6: no sentiment assumed). */
+  notMentioned?: readonly string[]
   onClose: () => void
 }
 
-export function EvidenceDrawer({ row, onClose }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ row, notMentioned = [], onClose }: EvidenceDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
   const [selectedAttributeIndex, setSelectedAttributeIndex] = useState<number | null>(null)
 
@@ -176,6 +178,21 @@ export function EvidenceDrawer({ row, onClose }: EvidenceDrawerProps) {
                   </div>
                 )}
               </section>
+
+              {notMentioned.length > 0 ? (
+                <section aria-label="Not mentioned attributes" className="space-y-2">
+                  <h3 className="text-sm font-semibold text-text">
+                    Not mentioned ({notMentioned.length}) · no sentiment assumed
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {notMentioned.map((name) => (
+                      <Badge key={name} variant="neutral" className="px-2 py-0.5">
+                        {name}
+                      </Badge>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
             </>
           )}
         </div>
