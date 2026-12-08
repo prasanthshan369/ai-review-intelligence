@@ -15,6 +15,7 @@ from api.db.review_repository import upsert_reviews
 from api.db.session import get_session_factory, session_scope
 from api.schemas import JobResultsResponse, ReviewContext
 from core.agents.review_intelligence import ReviewIntelligenceGraph, run_agent3_batch
+from core.aggregation import not_mentioned_by_review
 from core.attributes import AttributeCatalog
 from core.config import Settings
 from core.excel import write_agent3_excel
@@ -205,6 +206,11 @@ def get_completed_job_results(
         succeeded=batch.succeeded,
         failed=batch.failed,
         reviews=[ReviewContext.from_review_input(review) for review in reviews],
+        # Uses today's catalog (defaults + brand custom attributes), not a snapshot from
+        # when the job ran.
+        not_mentioned_attributes=not_mentioned_by_review(
+            reviews, batch.results, load_catalog(session)
+        ),
     )
 
 

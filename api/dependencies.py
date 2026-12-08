@@ -1,13 +1,16 @@
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Annotated, cast
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from api.db.session import get_session
+from api.services.responses import ResponseRuntime
 from core.agents.review_intelligence import ReviewIntelligenceGraph
 from core.attributes import AttributeCatalog
 from core.config import Settings, get_settings
+from core.gbp import GBPReviewSourceError, MockGBPReviewSource
 
 
 def get_db(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator[Session]:
@@ -35,10 +38,36 @@ def get_base_catalog(request: Request) -> AttributeCatalog:
     return AttributeCatalog()
 
 
+def get_response_runtime(request: Request) -> ResponseRuntime:
+    """Return Agent 4 services or raise 503 when Gemini/Qdrant are not configured."""
+    runtime = getattr(request.app.state, "response_runtime", None)
+    if runtime is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Agent 4 is not configured (Gemini key or Qdrant unavailable)",
+        )
+    return cast(ResponseRuntime, runtime)
+
+
+def get_review_source(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MockGBPReviewSource:
+    """Mock GBP review source from RESPONSE_GBP_MOCK_FILE; 503 when the file is unusable."""
+    try:
+        return MockGBPReviewSource.from_file(Path(settings.response_gbp_mock_file))
+    except GBPReviewSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Mock GBP review source is not available",
+        ) from exc
+
+
 __all__ = [
     "get_base_catalog",
     "get_db",
     "get_graph",
+    "get_response_runtime",
+    "get_review_source",
     "get_settings",
 ]
 

@@ -8,6 +8,7 @@ from api.db.models import Job, JobStatus
 from core.schemas.attributes import AttributeDefinition
 from core.schemas.excel_rows import RowError
 from core.schemas.output import BatchAnalysisResponse
+from core.schemas.response import MAX_RESPONSE_CHARS, ResponseOutput
 from core.schemas.review import ReviewInput
 
 
@@ -107,6 +108,8 @@ class JobResultsResponse(BatchAnalysisResponse):
     """Completed Agent 3 batch output including per-review context metadata."""
 
     reviews: list[ReviewContext] = Field(default_factory=list)
+    # PDF A.6: configured attributes each review did not mention (no sentiment assumed).
+    not_mentioned_attributes: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class HealthResponse(BaseModel):
@@ -116,4 +119,88 @@ class HealthResponse(BaseModel):
 
     status: Literal["ok"] = "ok"
     database: Literal["ok", "error"]
+
+
+
+class ResponseJobCreate(BaseModel):
+    """Start Agent 4 on the reviews of a completed Agent 3 job (reusing its stored analysis)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    review_intelligence_job_id: uuid.UUID
+
+
+class ResponseJobCreated(BaseModel):
+    """Accepted Agent 4 job; reviews whose reply is already Published are skipped."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: uuid.UUID
+    accepted: int = Field(..., ge=0)
+    skipped_published: list[str] = Field(default_factory=list)
+
+
+class ResponseItem(ResponseOutput):
+    """One stored Agent 4 response with its row id (approval actions) and review context."""
+
+    id: uuid.UUID
+    review: ReviewContext
+
+    @classmethod
+    def build(cls, row_id: uuid.UUID, output: ResponseOutput, review: ReviewInput) -> Self:
+        return cls.model_validate(
+            {
+                **output.model_dump(),
+                "id": row_id,
+                "review": ReviewContext.from_review_input(review),
+            }
+        )
+
+
+class ResponseJobResults(BaseModel):
+    """Completed Agent 4 job: per-review responses plus the bulk summary counts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[ResponseItem]
+    total: int = Field(..., ge=0)
+    succeeded: int = Field(..., ge=0)
+    failed: int = Field(..., ge=0)
+    flagged: int = Field(..., ge=0)
+    approval_required: int = Field(..., ge=0)
+    auto_approved: int = Field(..., ge=0)
+    low_uniqueness: int = Field(..., ge=0)
+
+
+class GBPImportRequest(BaseModel):
+    """GBP location ids to import reviews from (Mock GBP source)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    location_ids: list[str] = Field(..., min_length=1, max_length=50)
+
+
+class GBPLocations(BaseModel):
+    """Locations available from the Mock GBP review source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    location_ids: list[str]
+    source: Literal["mock"] = "mock"
+
+
+class ResponseReject(BaseModel):
+    """Optional reason recorded with a rejection."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class ResponseEdit(BaseModel):
+    """Human-edited reply text; it returns to Pending and needs explicit approval."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    generated_response: str = Field(..., min_length=1, max_length=MAX_RESPONSE_CHARS)
 

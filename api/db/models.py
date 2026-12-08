@@ -257,3 +257,91 @@ class AttributeSentimentRecord(TimestampMixin, Base):
 
     review: Mapped[Review] = relationship(back_populates="attribute_sentiments")
 
+
+
+class BrandVoiceRecord(TimestampMixin, Base):
+    """Agent 4 brand voice (tone, guidelines, templates, thresholds) stored as validated JSON."""
+
+    __tablename__ = "brand_voices"
+
+    brand_id: Mapped[int] = mapped_column(
+        ForeignKey("brands.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    # BrandVoice fields except brand_name (the brand row owns the name).
+    config: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+
+
+class ResponseRecord(TimestampMixin, Base):
+    """Persisted Agent 4 result for one review (one current reply per review)."""
+
+    __tablename__ = "responses"
+    __table_args__ = (
+        CheckConstraint("status IN ('Success', 'Failed')", name="ck_responses_status"),
+        CheckConstraint(
+            "approval_status IN ('Pending', 'Approved', 'Rejected')",
+            name="ck_responses_approval_status",
+        ),
+        CheckConstraint(
+            "publishing_status IN ('Pending', 'Published', 'Failed')",
+            name="ck_responses_publishing_status",
+        ),
+    )
+
+    # For Success rows this is also the Qdrant point id of the stored reply.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    review_id: Mapped[str] = mapped_column(
+        ForeignKey("reviews.review_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    review_sentiment: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    generated_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_language: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    uniqueness_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Full GeneratedReply / UniquenessResult, kept so the domain object round-trips.
+    reply: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    uniqueness: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    store_check_skipped: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    guardrail_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    guardrail_findings: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    approval_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    manual_review_reasons: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    approval_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="Pending", server_default="Pending", index=True
+    )
+    auto_approved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    low_uniqueness: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    publishing_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="Pending", server_default="Pending"
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_reply_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    error_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    edited: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

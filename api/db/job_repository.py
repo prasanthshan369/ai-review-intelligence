@@ -54,11 +54,31 @@ def finish_job(
     finished_at: datetime | None = None,
 ) -> Job:
     """Mark a job `completed` with final `BatchAnalysisResponse` counts."""
+    return finish_job_with_counts(
+        session,
+        job_id,
+        total=batch.total,
+        succeeded=batch.succeeded,
+        failed=batch.failed,
+        finished_at=finished_at,
+    )
+
+
+def finish_job_with_counts(
+    session: Session,
+    job_id: uuid.UUID,
+    *,
+    total: int,
+    succeeded: int,
+    failed: int,
+    finished_at: datetime | None = None,
+) -> Job:
+    """Mark a job `completed` with final counts (shared by Agent 3 and Agent 4 jobs)."""
     job = get_job_or_raise(session, job_id)
     job.status = JobStatus.completed.value
-    job.total = batch.total
-    job.succeeded = batch.succeeded
-    job.failed = batch.failed
+    job.total = total
+    job.succeeded = succeeded
+    job.failed = failed
     job.error = None
     job.finished_at = finished_at or datetime.now(UTC)
     session.flush()
