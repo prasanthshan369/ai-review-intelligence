@@ -28,10 +28,11 @@ from api.db import (
     get_session,
     save_agent3_results,
 )
-from api.dependencies import get_response_runtime, get_settings
+from api.dependencies import get_graph, get_response_runtime, get_settings
 from api.main import create_app
-from api.services.responses import ResponseRuntime
+from api.services.response_jobs import ResponseRuntime
 from core.agents.response_generator import ResponseDependencies, ResponseVectorStore
+from core.agents.review_intelligence import build_review_intelligence_graph
 from core.config import Settings
 from core.embeddings import FakeEmbedder
 from core.llm import FakeStructuredLLM
@@ -171,6 +172,10 @@ def client(db_url: str) -> Iterator[TestClient]:
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_response_runtime] = lambda: runtime
     app.dependency_overrides[require_demo_auth] = lambda: None
+    # Never depend on the developer's .env: the startup graph is None without a Gemini key.
+    app.dependency_overrides[get_graph] = lambda: build_review_intelligence_graph(
+        FakeStructuredLLM()
+    )
     yield TestClient(app)
 
 
@@ -252,11 +257,12 @@ def test_full_workflow(client: TestClient, db_url: str) -> None:
     assert statuses["R201"][0:2] == ("Approved", "Published")
     assert statuses["B101"][0] == "Rejected"
 
-    # Re-running skips the published review.
+    # Re-running protects every reviewed reply (Published R201, Approved R202, Rejected B101),
+    # so nothing is regenerated and the request is a 200 no-op.
     rerun = client.post("/response/jobs", json={"review_intelligence_job_id": str(source)})
-    assert rerun.status_code == 202
-    assert rerun.json()["skipped_published"] == ["R201"]
-    assert rerun.json()["accepted"] == 2
+    assert rerun.status_code == 200, rerun.text
+    assert rerun.json()["accepted"] == 0
+    assert "job_id" not in rerun.json()
 
 
 def test_error_status_codes(client: TestClient, db_url: str) -> None:
@@ -327,8 +333,6 @@ def test_sample_data_demo_flow_never_uses_live_models(db_url: str, tmp_path: Pat
     app.dependency_overrides[get_response_runtime] = lambda: live_runtime
     app.dependency_overrides[require_demo_auth] = lambda: None
     # The "live" Agent 3 graph must not be used either.
-    from core.agents.review_intelligence import build_review_intelligence_graph
-
     app.dependency_overrides[get_graph] = lambda: build_review_intelligence_graph(
         _NoLiveLLM()  # type: ignore[arg-type]
     )
@@ -401,7 +405,7 @@ def test_zero_eligible_reviews_returns_graceful_noop(
     first_job_id = first.json()["job_id"]
     items = client.get("/response/responses", params={"job_id": first_job_id}).json()
     assert len(items) == 1
-    original_reply = items[0]["generated_response"]
+    original_reply = items[0]["reply"]["generated_response"]
 
     approved = client.post(f"/response/responses/{items[0]['id']}/approve")
     assert approved.status_code == 200, approved.text
@@ -417,4 +421,4 @@ def test_zero_eligible_reviews_returns_graceful_noop(
     # Approved reply remains untouched.
     after = client.get(f"/response/responses/{items[0]['id']}").json()
     assert after["approval_status"] == "Approved"
-    assert after["generated_response"] == original_reply
+    assert after["reply"]["generated_response"] == original_reply

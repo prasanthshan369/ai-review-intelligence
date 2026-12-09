@@ -1,9 +1,7 @@
-"""Agent 4 API services: bulk response jobs, approval actions, mock publishing, brand voices."""
+"""Agent 4 API services: response runtime and bulk response jobs (start, run, results, Excel)."""
 
-import asyncio
 import logging
 import uuid
-import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from io import BytesIO
@@ -17,19 +15,16 @@ from api.db.job_repository import (
     create_job,
     fail_job,
     finish_job_with_counts,
+    increment_job_counts,
     mark_job_running,
 )
-from api.db.models import Job, JobStatus, ResponseRecord
+from api.db.models import Job, JobStatus
 from api.db.response_repository import (
-    get_brand_voice,
-    list_responses,
+    link_job_responses,
     load_brand_voices,
     load_job_responses,
-    load_response,
     save_response_results,
-    skippable_response_review_ids,
-    update_response,
-    upsert_brand_voice,
+    skippable_response_dispositions,
 )
 from api.db.session import get_session_factory, session_scope
 from api.schemas import ResponseItem, ResponseJobResults
@@ -41,7 +36,6 @@ from core.agents.response_generator import (
     ResponseNotStoredError,
     build_response_dependencies,
     build_response_requests,
-    ensure_editable,
     run_response_batch,
 )
 from core.config import Settings
@@ -52,11 +46,11 @@ from core.publishing import MockGBPPublisher, Publisher
 from core.schemas import (
     ApprovalStatus,
     BatchAnalysisResponse,
-    BrandVoice,
     ResponseBatchResult,
     ResponseOutput,
     ResponseRequest,
     ReviewInput,
+    RowStatus,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,35 +60,12 @@ RESPONSE_JOB_TYPE = "response"
 # Frozen persisted value for Agent 3 jobs (see AGENTS.md).
 REVIEW_INTELLIGENCE_JOB_TYPE = "agent3"
 
-# Serialize concurrent approve/reject/edit calls for the same response_id so a
-# missing-vector recovery cannot race with another transition on the same row.
-_RESPONSE_LOCKS: weakref.WeakValueDictionary[uuid.UUID, asyncio.Lock] = (
-    weakref.WeakValueDictionary()
-)
-
-
-def _response_lock(response_id: uuid.UUID) -> asyncio.Lock:
-    lock = _RESPONSE_LOCKS.get(response_id)
-    if lock is None:
-        lock = asyncio.Lock()
-        _RESPONSE_LOCKS[response_id] = lock
-    return lock
-
-
 class NothingToRespondError(ValueError):
     """Raised when an Agent 3 job has no reviews left for Agent 4."""
 
     def __init__(self, message: str, *, skipped: Sequence[str] = ()) -> None:
         super().__init__(message)
         self.skipped = list(skipped)
-
-
-class MissingAnalysisError(RuntimeError):
-    """Raised when a stored response has no stored Agent 3 analysis to re-check an edit."""
-
-
-class BrandVoiceNotFoundError(LookupError):
-    """Raised when a brand has no stored voice."""
 
 
 @dataclass(frozen=True)
@@ -161,25 +132,38 @@ def _require_completed(session: Session, job_id: uuid.UUID, job_type: str) -> Jo
 
 def _select_source(
     session: Session, source_job_id: uuid.UUID, settings: Settings
-) -> tuple[list[ReviewInput], BatchAnalysisResponse, list[str], bool]:
+) -> tuple[
+    list[ReviewInput],
+    BatchAnalysisResponse,
+    list[str],
+    list[tuple[uuid.UUID, str]],
+    bool,
+]:
     source = _require_completed(session, source_job_id, REVIEW_INTELLIGENCE_JOB_TYPE)
     reviews, analysis = load_batch_for_export(
         session, source_job_id, recurring_min_mentions=settings.recurring_min_mentions
     )
     dispositions = load_job_dispositions(session, source_job_id)
     reused_ids = {rid for rid, disp in dispositions.items() if disp == "reused"}
-    skipped = skippable_response_review_ids(
+    skipped_map = skippable_response_dispositions(
         session,
         [review.review_id for review in reviews],
         reused_review_ids=reused_ids,
     )
-    keep = [review for review in reviews if review.review_id not in skipped]
+    keep = [review for review in reviews if review.review_id not in skipped_map]
     if not keep:
         raise NothingToRespondError(
-            "No reviews to respond to (all replies already exist or are Approved/Published)",
-            skipped=sorted(skipped),
+            "No reviews to respond to (all replies already exist or are protected)",
+            skipped=sorted(skipped_map),
         )
-    return keep, analysis, sorted(skipped), is_demo_input(source.input_filename)
+    skipped_links = list(skipped_map.values())
+    return (
+        keep,
+        analysis,
+        sorted(skipped_map),
+        skipped_links,
+        is_demo_input(source.input_filename),
+    )
 
 
 def start_response_job(
@@ -190,7 +174,9 @@ def start_response_job(
     Returns (job id, requests, skipped review ids, is_demo); a demo source job makes a demo
     reply job.
     """
-    reviews, analysis, skipped, is_demo = _select_source(session, source_job_id, settings)
+    reviews, analysis, skipped, skipped_links, is_demo = _select_source(
+        session, source_job_id, settings
+    )
     voices = load_brand_voices(session, [review.brand_name for review in reviews])
     requests = build_response_requests(reviews, analysis, voices)
     job = create_job(
@@ -204,6 +190,7 @@ def start_response_job(
         total=len(requests),
     )
     job_id = job.id
+    link_job_responses(session, job_id, skipped_links)
     # Commit before scheduling so the background session sees the job row.
     session.commit()
     logger.info(
@@ -265,12 +252,27 @@ def _save_and_finish(
         return replaced
 
 
+def _increment_progress(
+    session_factory: SessionFactory,
+    job_id: uuid.UUID,
+    item: ResponseOutput,
+) -> None:
+    is_success = item.status == RowStatus.Success
+    with session_scope(session_factory) as session:
+        increment_job_counts(
+            session,
+            job_id,
+            succeeded_delta=1 if is_success else 0,
+            failed_delta=0 if is_success else 1,
+        )
+
+
 def _persist_failure(session_factory: SessionFactory, job_id: uuid.UUID, error: str) -> None:
     with session_scope(session_factory) as session:
         fail_job(session, job_id, error)
 
 
-async def _retire_replaced(runtime: ResponseRuntime, replaced: Sequence[uuid.UUID]) -> None:
+async def retire_replaced_vectors(runtime: ResponseRuntime, replaced: Sequence[uuid.UUID]) -> None:
     """Superseded replies of re-run reviews stop counting as uniqueness history."""
     for response_id in replaced:
         try:
@@ -290,10 +292,25 @@ async def run_response_job(
     """Background Agent 4 job: generate, sync auto-approvals to Qdrant, persist, finish."""
     try:
         await run_in_threadpool(_mark_running, session_factory, job_id)
-        result = await run_response_batch(requests, deps=runtime.deps, settings=runtime.settings)
+        async def _on_response_complete(item: ResponseOutput) -> None:
+            try:
+                await run_in_threadpool(_increment_progress, session_factory, job_id, item)
+            except Exception as progress_exc:
+                logger.warning(
+                    "Failed to record Agent 4 progress job_id=%s error_type=%s",
+                    job_id,
+                    type(progress_exc).__name__,
+                )
+
+        result = await run_response_batch(
+            requests,
+            deps=runtime.deps,
+            settings=runtime.settings,
+            on_response_complete=_on_response_complete,
+        )
         await runtime.actions().sync_auto_approved(result.results)
         replaced = await run_in_threadpool(_save_and_finish, session_factory, job_id, result)
-        await _retire_replaced(runtime, replaced)
+        await retire_replaced_vectors(runtime, replaced)
         logger.info(
             "Agent 4 job completed job_id=%s total=%d succeeded=%d failed=%d",
             job_id,
@@ -344,109 +361,3 @@ def get_response_job_excel(session: Session, job_id: uuid.UUID) -> bytes:
     buffer = BytesIO()
     write_response_excel(buffer, batch, reviews)
     return buffer.getvalue()
-
-
-# --- responses and approval actions ------------------------------------------------------
-
-
-def list_response_items(
-    session: Session,
-    *,
-    approval_status: ApprovalStatus | None,
-    job_id: uuid.UUID | None,
-    limit: int,
-    offset: int,
-) -> list[ResponseItem]:
-    rows = list_responses(
-        session, approval_status=approval_status, job_id=job_id, limit=limit, offset=offset
-    )
-    return [ResponseItem.build(row_id, output, review) for row_id, output, review in rows]
-
-
-def get_response_item(session: Session, response_id: uuid.UUID) -> ResponseItem:
-    row = load_response(session, response_id)
-    return ResponseItem.build(response_id, row.output, row.review)
-
-
-def _save(session: Session, response_id: uuid.UUID, output: ResponseOutput) -> ResponseItem:
-    update_response(session, response_id, output)
-    session.commit()
-    return get_response_item(session, response_id)
-
-
-async def approve_response(
-    session: Session, runtime: ResponseRuntime, response_id: uuid.UUID
-) -> ResponseItem:
-    async with _response_lock(response_id):
-        row = await run_in_threadpool(load_response, session, response_id)
-        is_demo = await run_in_threadpool(_is_demo_response, session, response_id)
-        active = runtime.simulated() if is_demo else runtime
-        approved = await active.actions().approve(row.output, review=row.review)
-        return await run_in_threadpool(_save, session, response_id, approved)
-
-
-async def reject_response(
-    session: Session, runtime: ResponseRuntime, response_id: uuid.UUID, reason: str | None
-) -> ResponseItem:
-    async with _response_lock(response_id):
-        row = await run_in_threadpool(load_response, session, response_id)
-        is_demo = await run_in_threadpool(_is_demo_response, session, response_id)
-        active = runtime.simulated() if is_demo else runtime
-        rejected = await active.actions().reject(row.output, reason=reason, review=row.review)
-        return await run_in_threadpool(_save, session, response_id, rejected)
-
-
-def _is_demo_response(session: Session, response_id: uuid.UUID) -> bool:
-    record = session.get(ResponseRecord, response_id)
-    if record is None or record.job_id is None:
-        return False
-    job = session.get(Job, record.job_id)
-    return job is not None and is_demo_input(job.input_filename)
-
-
-async def edit_response(
-    session: Session, runtime: ResponseRuntime, response_id: uuid.UUID, text: str
-) -> ResponseItem:
-    async with _response_lock(response_id):
-        row = await run_in_threadpool(load_response, session, response_id)
-        ensure_editable(row.output)
-        if row.analysis is None:
-            raise MissingAnalysisError(f"No stored Agent 3 analysis for {row.review.review_id}")
-        voice = await run_in_threadpool(get_brand_voice, session, row.review.brand_name)
-        request = ResponseRequest(
-            review=row.review,
-            analysis=row.analysis,
-            brand_voice=voice or BrandVoice(brand_name=row.review.brand_name),
-        )
-        # Edits to demo replies re-embed with the fake embedder, like the job that made them.
-        is_demo = await run_in_threadpool(_is_demo_response, session, response_id)
-        active = runtime.simulated() if is_demo else runtime
-        edited = await active.actions().edit(row.output, request, text=text)
-        return await run_in_threadpool(_save, session, response_id, edited)
-
-
-async def publish_response(
-    session: Session, runtime: ResponseRuntime, response_id: uuid.UUID
-) -> ResponseItem:
-    """Mock GBP publish. A failed publish is a recorded outcome (Publishing Status Failed)."""
-    row = await run_in_threadpool(load_response, session, response_id)
-    published = await runtime.actions().publish(
-        row.output, gbp_location_id=row.review.gbp_location_id
-    )
-    return await run_in_threadpool(_save, session, response_id, published)
-
-
-# --- brand voices ------------------------------------------------------------------------
-
-
-def read_brand_voice(session: Session, brand_name: str) -> BrandVoice:
-    voice = get_brand_voice(session, brand_name)
-    if voice is None:
-        raise BrandVoiceNotFoundError(f"No brand voice configured for: {brand_name}")
-    return voice
-
-
-def save_brand_voice(session: Session, voice: BrandVoice) -> BrandVoice:
-    saved = upsert_brand_voice(session, voice)
-    session.commit()
-    return saved

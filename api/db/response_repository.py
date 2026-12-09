@@ -3,8 +3,10 @@
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from sqlalchemy import Select, delete, select
+from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from api.db.job_repository import get_job_or_raise
@@ -13,6 +15,7 @@ from api.db.models import (
     AttributeSentimentRecord,
     Brand,
     BrandVoiceRecord,
+    JobResponse,
     ResponseRecord,
     Review,
     ReviewAnalysisRecord,
@@ -47,6 +50,12 @@ class StoredResponseRow:
     output: ResponseOutput
     review: ReviewInput
     analysis: Agent3Output | None
+    id: uuid.UUID | None = None
+    version: int = 1
+    is_current: bool = True
+    superseded_at: datetime | None = None
+    superseded_by_id: uuid.UUID | None = None
+    created_at: datetime | None = None
 
 
 def output_to_record(output: ResponseOutput, *, job_id: uuid.UUID | None) -> ResponseRecord:
@@ -132,10 +141,54 @@ def published_review_ids(session: Session, review_ids: Sequence[str]) -> set[str
         session.scalars(
             select(ResponseRecord.review_id).where(
                 ResponseRecord.review_id.in_(review_ids),
+                ResponseRecord.is_current.is_(True),
                 ResponseRecord.publishing_status == PublishingStatus.Published.value,
             )
         )
     )
+
+
+def skippable_response_dispositions(
+    session: Session,
+    review_ids: Sequence[str],
+    *,
+    reused_review_ids: set[str] | None = None,
+) -> dict[str, tuple[uuid.UUID, str]]:
+    """Return `{review_id: (response_id, job_response_disposition)}` for protected/reusable rows.
+
+    Protects Published, Approved, Rejected, and Edited replies unconditionally
+    (`skipped_protected`), and reuses every existing current `Success` reply (`reused`)
+    regardless of upload path (`agent3_export` or `raw_reviews`). Only `Failed` responses
+    remain eligible for automatic retry.
+    """
+    _ = reused_review_ids  # Kept for signature compatibility; all current Success rows are reused.
+    if not review_ids:
+        return {}
+    rows = session.execute(
+        select(
+            ResponseRecord.id,
+            ResponseRecord.review_id,
+            ResponseRecord.status,
+            ResponseRecord.approval_status,
+            ResponseRecord.publishing_status,
+            ResponseRecord.edited,
+        ).where(
+            ResponseRecord.review_id.in_(review_ids),
+            ResponseRecord.is_current.is_(True),
+        )
+    ).all()
+    skipped: dict[str, tuple[uuid.UUID, str]] = {}
+    for resp_id, review_id, status_val, approval_val, publishing_val, edited_val in rows:
+        is_protected = (
+            publishing_val == PublishingStatus.Published.value
+            or approval_val in (ApprovalStatus.Approved.value, ApprovalStatus.Rejected.value)
+            or bool(edited_val)
+        )
+        if is_protected:
+            skipped[review_id] = (resp_id, "skipped_protected")
+        elif status_val == RowStatus.Success.value:
+            skipped[review_id] = (resp_id, "reused")
+    return skipped
 
 
 def skippable_response_review_ids(
@@ -144,65 +197,163 @@ def skippable_response_review_ids(
     *,
     reused_review_ids: set[str],
 ) -> set[str]:
-    """Return review_ids whose existing Agent 4 reply must NOT be overwritten.
+    """Return review_ids whose existing Agent 4 reply must NOT be overwritten."""
+    return set(
+        skippable_response_dispositions(
+            session, review_ids, reused_review_ids=reused_review_ids
+        ).keys()
+    )
 
-    Protects all Published and Approved replies unconditionally, and reuses existing
-    successful (non-Rejected) replies for unchanged (`reused`) reviews.
-    """
-    if not review_ids:
-        return set()
-    rows = session.execute(
-        select(
-            ResponseRecord.review_id,
-            ResponseRecord.status,
-            ResponseRecord.approval_status,
-            ResponseRecord.publishing_status,
-        ).where(ResponseRecord.review_id.in_(review_ids))
-    ).all()
-    skip: set[str] = set()
-    for review_id, status_val, approval_val, publishing_val in rows:
-        if publishing_val == PublishingStatus.Published.value:
-            skip.add(review_id)
-        elif approval_val == ApprovalStatus.Approved.value:
-            skip.add(review_id)
-        elif (
-            review_id in reused_review_ids
-            and status_val == RowStatus.Success.value
-            and approval_val != ApprovalStatus.Rejected.value
-        ):
-            skip.add(review_id)
-    return skip
+
+def link_job_responses(
+    session: Session,
+    job_id: uuid.UUID,
+    links: Sequence[tuple[uuid.UUID, str]],
+) -> None:
+    """Associate existing or newly created responses with an Agent 4 job."""
+    if not links:
+        return
+    bind = session.get_bind()
+    if bind.dialect.name == "postgresql":
+        rows = [
+            {"job_id": job_id, "response_id": response_id, "disposition": disposition}
+            for response_id, disposition in links
+        ]
+        session.execute(pg_insert(JobResponse).values(rows).on_conflict_do_nothing())
+        return
+    for response_id, disposition in links:
+        existing = session.get(JobResponse, (job_id, response_id))
+        if existing is None:
+            session.add(
+                JobResponse(job_id=job_id, response_id=response_id, disposition=disposition)
+            )
+    session.flush()
 
 
 def save_response_results(
-    session: Session, job_id: uuid.UUID, results: Sequence[ResponseOutput]
+    session: Session,
+    job_id: uuid.UUID,
+    results: Sequence[ResponseOutput],
+    *,
+    allow_replace: bool = False,
 ) -> list[uuid.UUID]:
-    """Replace the current response of each review; return replaced Success response ids.
+    """Persist new current responses, superseding any replaceable prior current rows.
 
-    The caller marks the replaced ids Rejected in Qdrant so superseded drafts stop counting
-    as uniqueness history.
+    Never deletes historical response rows. Protects Published and Approved responses
+    unconditionally, and protects Rejected and Edited responses unless `allow_replace=True`
+    (explicit regeneration). Returns superseded Success response ids for Qdrant retirement.
     """
     get_job_or_raise(session, job_id)
     review_ids = [output.review_id for output in results]
     if not review_ids:
         return []
-    published = published_review_ids(session, review_ids)
-    if published:
-        raise ValueError(f"Published responses cannot be replaced: {sorted(published)}")
-    replaced = list(
+
+    current_rows = list(
         session.scalars(
-            select(ResponseRecord.id).where(
+            select(ResponseRecord).where(
                 ResponseRecord.review_id.in_(review_ids),
-                ResponseRecord.status == RowStatus.Success.value,
+                ResponseRecord.is_current.is_(True),
             )
         )
     )
-    session.execute(delete(ResponseRecord).where(ResponseRecord.review_id.in_(review_ids)))
-    session.flush()
+    by_review = {row.review_id: row for row in current_rows}
+
+    published = sorted(
+        row.review_id
+        for row in current_rows
+        if row.publishing_status == PublishingStatus.Published.value
+    )
+    if published:
+        raise ValueError(f"Published responses cannot be replaced: {published}")
+
+    approved = sorted(
+        row.review_id
+        for row in current_rows
+        if row.approval_status == ApprovalStatus.Approved.value
+    )
+    if approved:
+        raise ValueError(f"Approved responses cannot be replaced: {approved}")
+
+    if not allow_replace:
+        protected = sorted(
+            row.review_id
+            for row in current_rows
+            if row.approval_status == ApprovalStatus.Rejected.value or row.edited
+        )
+        if protected:
+            raise ValueError(
+                f"Rejected or edited responses cannot be silently replaced: {protected}"
+            )
+
+    max_versions = dict(
+        session.execute(
+            select(ResponseRecord.review_id, func.max(ResponseRecord.version))
+            .where(ResponseRecord.review_id.in_(review_ids))
+            .group_by(ResponseRecord.review_id)
+        ).all()
+    )
+
+    now = datetime.now(UTC)
+    replaced: list[uuid.UUID] = []
+    superseded_pairs: list[tuple[ResponseRecord, ResponseRecord]] = []
+    new_records: list[tuple[ResponseRecord, str]] = []
+
     for output in results:
-        session.add(output_to_record(output, job_id=job_id))
+        prev = by_review.get(output.review_id)
+        next_version = (max_versions.get(output.review_id) or 0) + 1
+        max_versions[output.review_id] = next_version
+
+        # If a review already has a current Success response and the new attempt Failed,
+        # keep the prior Success response current and record the failed attempt as historical.
+        if (
+            prev is not None
+            and prev.status == RowStatus.Success.value
+            and output.status == RowStatus.Failed
+        ):
+            failed_record = output_to_record(output, job_id=job_id)
+            failed_record.version = next_version
+            failed_record.is_current = False
+            failed_record.superseded_at = now
+            failed_record.superseded_by_id = prev.id
+            new_records.append((failed_record, "failed"))
+            continue
+
+        if prev is not None:
+            if prev.status == RowStatus.Success.value and prev.id != output.response_id:
+                replaced.append(prev.id)
+            prev.is_current = False
+            prev.superseded_at = now
+        record = output_to_record(output, job_id=job_id)
+        record.version = next_version
+        record.is_current = True
+        new_records.append(
+            (
+                record,
+                "failed" if output.status == RowStatus.Failed else "generated",
+            )
+        )
+        if prev is not None:
+            superseded_pairs.append((prev, record))
+
+    # Flush superseded rows (is_current=False) before inserting new is_current=True rows.
+    if superseded_pairs:
+        session.flush()
+
+    for record, _ in new_records:
+        session.add(record)
     session.flush()
-    return [rid for rid in replaced if rid not in {o.response_id for o in results}]
+
+    for prev, new_rec in superseded_pairs:
+        prev.superseded_by_id = new_rec.id
+    if superseded_pairs:
+        session.flush()
+
+    link_job_responses(
+        session,
+        job_id,
+        [(record.id, disposition) for record, disposition in new_records],
+    )
+    return replaced
 
 
 def _response_query() -> Select[ResponseRecord, Review, Store, Brand]:
@@ -236,17 +387,57 @@ def _load_analysis(session: Session, review_id: str) -> Agent3Output | None:
     return record_to_agent3_output(analysis, list(attributes))
 
 
+def _to_stored_row(
+    record: ResponseRecord,
+    review: Review,
+    store: Store,
+    brand: Brand,
+    *,
+    analysis: Agent3Output | None,
+) -> StoredResponseRow:
+    return StoredResponseRow(
+        id=record.id,
+        output=record_to_output(record, business_name=store.business_name),
+        review=_to_review(review, store, brand),
+        analysis=analysis,
+        version=record.version,
+        is_current=record.is_current,
+        superseded_at=record.superseded_at,
+        superseded_by_id=record.superseded_by_id,
+        created_at=record.created_at,
+    )
+
+
 def load_response(session: Session, response_id: uuid.UUID) -> StoredResponseRow:
     """One response with its review and Agent 3 analysis, or `ResponseNotFoundError`."""
     row = session.execute(_response_query().where(ResponseRecord.id == response_id)).first()
     if row is None:
         raise ResponseNotFoundError(f"Response not found: {response_id}")
     record, review, store, brand = row
-    return StoredResponseRow(
-        output=record_to_output(record, business_name=store.business_name),
-        review=_to_review(review, store, brand),
+    return _to_stored_row(
+        record,
+        review,
+        store,
+        brand,
         analysis=_load_analysis(session, review.review_id),
     )
+
+
+def load_response_history(session: Session, response_id: uuid.UUID) -> list[StoredResponseRow]:
+    """All response versions for the same review, newest version first."""
+    target = session.get(ResponseRecord, response_id)
+    if target is None:
+        raise ResponseNotFoundError(f"Response not found: {response_id}")
+    rows = session.execute(
+        _response_query()
+        .where(ResponseRecord.review_id == target.review_id)
+        .order_by(ResponseRecord.version.desc(), ResponseRecord.created_at.desc())
+    ).all()
+    analysis = _load_analysis(session, target.review_id)
+    return [
+        _to_stored_row(record, review, store, brand, analysis=analysis)
+        for record, review, store, brand in rows
+    ]
 
 
 def update_response(session: Session, response_id: uuid.UUID, output: ResponseOutput) -> None:
@@ -258,6 +449,49 @@ def update_response(session: Session, response_id: uuid.UUID, output: ResponseOu
     session.flush()
 
 
+def list_response_rows(
+    session: Session,
+    *,
+    approval_status: ApprovalStatus | None = None,
+    job_id: uuid.UUID | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[tuple[StoredResponseRow, str | None]]:
+    """Approval queue / listing with version metadata and optional job disposition."""
+    order = (ResponseRecord.processed_at, ResponseRecord.review_id)
+    if job_id is not None:
+        job_query = (
+            select(ResponseRecord, Review, Store, Brand, JobResponse.disposition)
+            .join(Review, ResponseRecord.review_id == Review.review_id)
+            .join(Store, Review.store_id == Store.id)
+            .join(Brand, Store.brand_id == Brand.id)
+            .join(JobResponse, JobResponse.response_id == ResponseRecord.id)
+            .where(JobResponse.job_id == job_id)
+        )
+        if approval_status is not None:
+            job_query = job_query.where(ResponseRecord.approval_status == approval_status.value)
+        job_rows = session.execute(job_query.order_by(*order).limit(limit).offset(offset)).all()
+        return [
+            (_to_stored_row(record, review, store, brand, analysis=None), disposition)
+            for record, review, store, brand, disposition in job_rows
+        ]
+
+    query = (
+        select(ResponseRecord, Review, Store, Brand)
+        .join(Review, ResponseRecord.review_id == Review.review_id)
+        .join(Store, Review.store_id == Store.id)
+        .join(Brand, Store.brand_id == Brand.id)
+        .where(ResponseRecord.is_current.is_(True))
+    )
+    if approval_status is not None:
+        query = query.where(ResponseRecord.approval_status == approval_status.value)
+    rows = session.execute(query.order_by(*order).limit(limit).offset(offset)).all()
+    return [
+        (_to_stored_row(record, review, store, brand, analysis=None), None)
+        for record, review, store, brand in rows
+    ]
+
+
 def list_responses(
     session: Session,
     *,
@@ -267,20 +501,17 @@ def list_responses(
     offset: int = 0,
 ) -> list[tuple[uuid.UUID, ResponseOutput, ReviewInput]]:
     """Approval queue / listing, oldest first. Returns (row id, output, review)."""
-    query = _response_query()
-    if approval_status is not None:
-        query = query.where(ResponseRecord.approval_status == approval_status.value)
-    if job_id is not None:
-        query = query.where(ResponseRecord.job_id == job_id)
-    query = query.order_by(ResponseRecord.processed_at, ResponseRecord.review_id)
-    rows = session.execute(query.limit(limit).offset(offset)).all()
+    rows = list_response_rows(
+        session,
+        approval_status=approval_status,
+        job_id=job_id,
+        limit=limit,
+        offset=offset,
+    )
     return [
-        (
-            record.id,
-            record_to_output(record, business_name=store.business_name),
-            _to_review(review, store, brand),
-        )
-        for record, review, store, brand in rows
+        (row.id, row.output, row.review)
+        for row, _ in rows
+        if row.id is not None
     ]
 
 

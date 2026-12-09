@@ -136,12 +136,12 @@ def test_enqueue_response_job_handles_nothing_to_respond(
 
     from fastapi import BackgroundTasks
 
-    from api.services.responses import NothingToRespondError, enqueue_response_job
+    from api.services.response_jobs import NothingToRespondError, enqueue_response_job
 
     def _raise_nothing(*_args: object) -> object:
         raise NothingToRespondError("all skipped", skipped=["R1", "R2"])
 
-    monkeypatch.setattr("api.services.responses.start_response_job", _raise_nothing)
+    monkeypatch.setattr("api.services.response_jobs.start_response_job", _raise_nothing)
     tasks = BackgroundTasks()
     runtime = MagicMock()
     job_id, accepted, skipped = asyncio.run(
@@ -293,3 +293,35 @@ def test_gbp_import_errors(monkeypatch: pytest.MonkeyPatch) -> None:
         json={"location_ids": ["locations/abc-bank-tnagar", "locations/abc-bank-tnagar"]},
     )
     assert duplicate.status_code == 422
+
+
+def test_download_template_returns_excel_regardless_of_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from io import BytesIO
+
+    import openpyxl  # type: ignore[import-untyped]
+
+    monkeypatch.chdir(tmp_path)
+    response = _app().get("/response/template")
+    assert response.status_code == 200
+    assert (
+        response.headers["content-type"]
+        == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert 'filename="response_sample_input.xlsx"' in response.headers["content-disposition"]
+    assert response.content.startswith(b"PK")
+    wb = openpyxl.load_workbook(BytesIO(response.content), read_only=True)
+    try:
+        assert len(wb.sheetnames) >= 1
+    finally:
+        wb.close()
+
+
+def test_download_template_returns_404_when_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(f"{_MODULE}._TEMPLATE_PATH", tmp_path / "missing.xlsx")
+    response = _app().get("/response/template")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Sample template not found"

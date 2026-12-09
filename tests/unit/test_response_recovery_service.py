@@ -10,8 +10,9 @@ import pytest
 
 from api.db.response_repository import ResponseNotFoundError, StoredResponseRow
 from api.schemas import ResponseItem
-from api.services import responses as responses_service
-from api.services.responses import ResponseRuntime, approve_response, reject_response
+from api.services import response_actions as responses_service
+from api.services.response_actions import approve_response, reject_response
+from api.services.response_jobs import ResponseRuntime
 from core.agents.response_generator import (
     ApprovalTransitionError,
     ResponseDependencies,

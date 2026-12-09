@@ -29,7 +29,7 @@ from api.db import (
 )
 from api.dependencies import get_optional_graph, get_response_runtime, get_settings
 from api.main import create_app
-from api.services.responses import ResponseRuntime
+from api.services.response_jobs import ResponseRuntime
 from core.agents.response_generator import ResponseDependencies, ResponseVectorStore
 from core.agents.review_intelligence import build_review_intelligence_graph
 from core.config import Settings

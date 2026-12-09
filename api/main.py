@@ -25,7 +25,7 @@ from api.routers.response import router as response_router
 from api.routers.review_intelligence import legacy_router as review_intelligence_legacy_router
 from api.routers.review_intelligence import router as review_intelligence_router
 from api.schemas import HealthResponse
-from api.services.responses import ResponseRuntime, build_response_runtime
+from api.services.response_jobs import ResponseRuntime, build_response_runtime
 from core.agents.response_generator import VectorStoreError
 from core.agents.review_intelligence import ReviewIntelligenceGraph, build_review_intelligence_graph
 from core.attributes import AttributeCatalog

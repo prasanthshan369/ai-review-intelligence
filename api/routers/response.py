@@ -47,6 +47,27 @@ from api.schemas import (
     ResponseUploadStartResponse,
     ResponseUploadStatusResponse,
 )
+from api.services.response_actions import (
+    BrandVoiceNotFoundError,
+    MissingAnalysisError,
+    approve_response,
+    edit_response,
+    get_response_history,
+    get_response_item,
+    list_response_items,
+    publish_response,
+    read_brand_voice,
+    regenerate_response,
+    reject_response,
+    save_brand_voice,
+)
+from api.services.response_jobs import (
+    ResponseRuntime,
+    enqueue_response_job,
+    get_response_job,
+    get_response_job_excel,
+    get_response_job_results,
+)
 from api.services.response_uploads import (
     TEMPLATE_URL,
     Agent3GraphUnavailableError,
@@ -56,23 +77,6 @@ from api.services.response_uploads import (
     get_response_upload_status,
     inspect_response_upload,
     start_response_upload,
-)
-from api.services.responses import (
-    BrandVoiceNotFoundError,
-    MissingAnalysisError,
-    ResponseRuntime,
-    approve_response,
-    edit_response,
-    enqueue_response_job,
-    get_response_item,
-    get_response_job,
-    get_response_job_excel,
-    get_response_job_results,
-    list_response_items,
-    publish_response,
-    read_brand_voice,
-    reject_response,
-    save_brand_voice,
 )
 from api.services.review_intelligence_jobs import (
     JobNotCompletedError,
@@ -194,7 +198,9 @@ async def create_response_job(
     return ResponseJobCreated(job_id=job_id, accepted=accepted, skipped_published=skipped)
 
 
-_TEMPLATE_PATH = Path("data/samples/response_sample_input.xlsx")
+_TEMPLATE_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "samples" / "response_sample_input.xlsx"
+)
 
 
 @router.get(
@@ -353,6 +359,30 @@ def list_items(
 def get_item(response_id: uuid.UUID, session: DbSession) -> ResponseItem:
     with _map_errors():
         return get_response_item(session, response_id)
+
+
+@router.get(
+    "/responses/{response_id}/history",
+    response_model=list[ResponseItem],
+    responses=_ERRORS,
+)
+def get_item_history(response_id: uuid.UUID, session: DbSession) -> list[ResponseItem]:
+    """All versions for the same review, newest version first."""
+    with _map_errors():
+        return get_response_history(session, response_id)
+
+
+@router.post(
+    "/responses/{response_id}/regenerate",
+    response_model=ResponseItem,
+    responses=_ERRORS,
+)
+async def regenerate(
+    response_id: uuid.UUID, session: DbSession, runtime: Runtime
+) -> ResponseItem:
+    """Explicitly regenerate a non-Approved, non-Published current response."""
+    with _map_errors():
+        return await regenerate_response(session, runtime, response_id)
 
 
 @router.post("/responses/{response_id}/approve", response_model=ResponseItem, responses=_ERRORS)

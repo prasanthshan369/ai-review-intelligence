@@ -26,7 +26,7 @@ from api.schemas import (
     UploadSummary,
 )
 from api.services.demo import build_demo_review_graph, demo_input_name
-from api.services.responses import (
+from api.services.response_jobs import (
     NothingToRespondError,
     ResponseRuntime,
     enqueue_response_job,
@@ -294,6 +294,7 @@ async def _orchestrate_raw_upload(
                     select(ResponseRecord.job_id)
                     .where(
                         ResponseRecord.review_id.in_([r.review_id for r in entry.reviews]),
+                        ResponseRecord.is_current.is_(True),
                         ResponseRecord.job_id.is_not(None),
                     )
                     .order_by(ResponseRecord.processed_at.desc())

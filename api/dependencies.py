@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from api.db.session import get_session
-from api.services.responses import ResponseRuntime
+from api.services.response_jobs import ResponseRuntime
 from core.agents.review_intelligence import ReviewIntelligenceGraph
 from core.attributes import AttributeCatalog
 from core.config import Settings, get_settings

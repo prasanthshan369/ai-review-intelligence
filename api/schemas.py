@@ -51,6 +51,7 @@ class JobStatusResponse(BaseModel):
     error: str | None = None
     created_at: datetime
     finished_at: datetime | None = None
+    input_filename: str | None = None
     # True for "Try with sample data" jobs: simulated AI results, no live model.
     is_demo: bool = False
 
@@ -67,6 +68,7 @@ class JobStatusResponse(BaseModel):
             error=job.error,
             created_at=job.created_at,
             finished_at=job.finished_at,
+            input_filename=job.input_filename,
             is_demo=is_demo_input(job.input_filename),
         )
 
@@ -192,14 +194,38 @@ class ResponseItem(ResponseOutput):
 
     id: uuid.UUID
     review: ReviewContext
+    version: int = 1
+    is_current: bool = True
+    superseded_at: datetime | None = None
+    superseded_by_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+    job_disposition: str | None = None
 
     @classmethod
-    def build(cls, row_id: uuid.UUID, output: ResponseOutput, review: ReviewInput) -> Self:
+    def build(
+        cls,
+        row_id: uuid.UUID,
+        output: ResponseOutput,
+        review: ReviewInput,
+        *,
+        version: int = 1,
+        is_current: bool = True,
+        superseded_at: datetime | None = None,
+        superseded_by_id: uuid.UUID | None = None,
+        created_at: datetime | None = None,
+        job_disposition: str | None = None,
+    ) -> Self:
         return cls.model_validate(
             {
                 **output.model_dump(),
                 "id": row_id,
                 "review": ReviewContext.from_review_input(review),
+                "version": version,
+                "is_current": is_current,
+                "superseded_at": superseded_at,
+                "superseded_by_id": superseded_by_id,
+                "created_at": created_at,
+                "job_disposition": job_disposition,
             }
         )
 

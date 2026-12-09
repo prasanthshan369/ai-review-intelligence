@@ -9,12 +9,14 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -313,7 +315,7 @@ class BrandVoiceRecord(TimestampMixin, Base):
 
 
 class ResponseRecord(TimestampMixin, Base):
-    """Persisted Agent 4 result for one review (one current reply per review)."""
+    """Persisted Agent 4 result for one review (versioned; one `is_current` row per review)."""
 
     __tablename__ = "responses"
     __table_args__ = (
@@ -326,6 +328,13 @@ class ResponseRecord(TimestampMixin, Base):
             "publishing_status IN ('Pending', 'Published', 'Failed')",
             name="ck_responses_publishing_status",
         ),
+        Index(
+            "uq_responses_current_review",
+            "review_id",
+            unique=True,
+            postgresql_where=text("is_current = true"),
+            sqlite_where=text("is_current = 1"),
+        ),
     )
 
     # For Success rows this is also the Qdrant point id of the stored reply.
@@ -333,12 +342,23 @@ class ResponseRecord(TimestampMixin, Base):
     review_id: Mapped[str] = mapped_column(
         ForeignKey("reviews.review_id", ondelete="CASCADE"),
         nullable=False,
-        unique=True,
+        index=True,
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("jobs.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
+    )
+    version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
+    is_current: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true", index=True
+    )
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    superseded_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("responses.id", ondelete="SET NULL"),
+        nullable=True,
     )
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     review_sentiment: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -383,3 +403,31 @@ class ResponseRecord(TimestampMixin, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class JobResponse(Base):
+    """Association between an Agent 4 job and its responses (generated, reused, or skipped)."""
+
+    __tablename__ = "job_responses"
+    __table_args__ = (
+        CheckConstraint(
+            "disposition IN ('generated', 'reused', 'skipped_protected', 'failed')",
+            name="ck_job_responses_disposition",
+        ),
+    )
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("jobs.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    response_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("responses.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    disposition: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )

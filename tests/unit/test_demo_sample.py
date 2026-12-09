@@ -14,7 +14,7 @@ from api.services.demo import (
     demo_input_name,
     is_demo_input,
 )
-from api.services.responses import ResponseRuntime
+from api.services.response_jobs import ResponseRuntime
 from core.agents.response_generator import ResponseDependencies, ResponseVectorStore
 from core.embeddings import FakeEmbedder
 from core.llm import FakeStructuredLLM

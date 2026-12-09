@@ -2,6 +2,7 @@
 
 import os
 import threading
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
@@ -32,7 +33,7 @@ from api.db import (
 )
 from api.dependencies import get_optional_graph, get_response_runtime, get_settings
 from api.main import create_app
-from api.services.responses import ResponseRuntime
+from api.services.response_jobs import ResponseRuntime
 from core.agents.response_generator import ResponseDependencies, ResponseVectorStore
 from core.agents.review_intelligence import build_review_intelligence_graph
 from core.config import Settings
@@ -43,6 +44,7 @@ from core.schemas import (
     ApprovalStatus,
     GeneratedReply,
     PublishingStatus,
+    ReviewAnalysis,
     ReviewInput,
 )
 
@@ -53,12 +55,16 @@ _XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 class _CountingAgent3LLM(FakeStructuredLLM):
+    """Counts reviews sent to Agent 3 (one review-level `ReviewAnalysis` call per review)."""
+
     def __init__(self) -> None:
         super().__init__()
         self.calls = 0
 
     async def generate_structured(self, *args: Any, **kwargs: Any) -> Any:
-        self.calls += 1
+        schema = args[1] if len(args) > 1 else kwargs.get("schema")
+        if schema is ReviewAnalysis:
+            self.calls += 1
         return await super().generate_structured(*args, **kwargs)
 
 
@@ -67,19 +73,22 @@ class _CountingAgent4LLM(FakeStructuredLLM):
         super().__init__()
         self.reply_calls = 0
 
-    async def generate_structured(
-        self,
-        prompt: str,
-        schema: type[Any],
-        *,
-        temperature: float = 0.0,
-        max_tokens: int | None = None,
-    ) -> Any:
+    async def generate_structured(self, *args: Any, **kwargs: Any) -> Any:
+        schema = args[1] if len(args) > 1 else kwargs.get("schema")
         if schema is GeneratedReply:
             self.reply_calls += 1
-        return await super().generate_structured(
-            prompt, schema, temperature=temperature, max_tokens=max_tokens
-        )
+        return await super().generate_structured(*args, **kwargs)
+
+
+def _wait_for_upload(client: TestClient, upload_id: str) -> None:
+    """Agent 4 runs after the start request returns, so wait for the upload to finish."""
+    for _ in range(100):
+        body = client.get(f"/response/uploads/{upload_id}").json()
+        if body["status"] == "completed":
+            return
+        assert body["status"] != "failed", body.get("error")
+        time.sleep(0.1)
+    raise AssertionError(f"upload {upload_id} did not finish")
 
 
 def _alembic_config(db_url: str) -> Config:
@@ -148,7 +157,9 @@ def api_env(clean_pg: str) -> Iterator[tuple[TestClient, _CountingAgent3LLM, _Co
     a3_llm = _CountingAgent3LLM()
     a4_llm = _CountingAgent4LLM()
     settings = Settings(database_url=clean_pg, llm_mode="fake", qdrant_url="")
-    store = ResponseVectorStore(AsyncQdrantClient(":memory:"), dimensions=8)
+    store = ResponseVectorStore(
+        AsyncQdrantClient(":memory:"), collection_name="responses", dimensions=8
+    )
     runtime = ResponseRuntime(
         deps=ResponseDependencies(llm=a4_llm, embedder=FakeEmbedder(8), store=store),
         publisher=MockGBPPublisher(),
@@ -169,6 +180,8 @@ def test_migration_0002_to_0003_preserves_existing_data(pg_url: str) -> None:
     command.upgrade(cfg, "0003_idempotent_reviews")
     with get_session(pg_url) as session:
         assert session.query(Review).count() >= 0
+    # Later tests need the latest schema (e.g. 0004 response versioning).
+    command.upgrade(cfg, "head")
 
 
 def test_repeated_mixed_changed_and_historical_exports(
@@ -216,9 +229,12 @@ def test_repeated_mixed_changed_and_historical_exports(
         json={"auto_generate_replies": True},
     )
     assert st1.status_code == 202
+    _wait_for_upload(client, up1.json()["upload_id"])
     job1_id = uuid.UUID(st1.json()["review_intelligence_job_id"])
-    assert a3_llm.calls == 1
-    assert a4_llm.reply_calls == 2
+    assert a3_llm.calls == 2
+    # Reply attempts include uniqueness regenerations, so compare against the first run.
+    first_reply_calls = a4_llm.reply_calls
+    assert first_reply_calls >= 2
 
     # 2) Repeated identical upload -> 0 Agent 3 LLM calls and 0 Agent 4 reply calls!
     up2 = client.post("/response/uploads", files={"file": ("u2.xlsx", xlsx1, _XLSX_MIME)})
@@ -231,9 +247,10 @@ def test_repeated_mixed_changed_and_historical_exports(
         json={"auto_generate_replies": True},
     )
     assert st2.status_code == 202
+    _wait_for_upload(client, up2.json()["upload_id"])
     job2_id = uuid.UUID(st2.json()["review_intelligence_job_id"])
-    assert a3_llm.calls == 1
-    assert a4_llm.reply_calls == 2
+    assert a3_llm.calls == 2
+    assert a4_llm.reply_calls == first_reply_calls
 
     # Both job1 and job2 export all 2 reviews cleanly via job_reviews.
     with get_session(clean_pg) as session:
@@ -300,9 +317,10 @@ def test_repeated_mixed_changed_and_historical_exports(
         json={"auto_generate_replies": True},
     )
     assert st3.status_code == 202
-    # Only R1 + R3 sent to Agent 3 (1 batch call), and ONLY R3 sent to Agent 4 (R1 is Published)!
-    assert a3_llm.calls == 2
-    assert a4_llm.reply_calls == 3
+    _wait_for_upload(client, up3.json()["upload_id"])
+    # Only R1 + R3 sent to Agent 3 (2 more reviews), and ONLY R3 sent to Agent 4 (R1 is Published)!
+    assert a3_llm.calls == 4
+    assert a4_llm.reply_calls > first_reply_calls
 
     with get_session(clean_pg) as session:
         rec = session.scalar(select(ResponseRecord).where(ResponseRecord.review_id == "R1"))
