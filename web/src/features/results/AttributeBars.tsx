@@ -90,7 +90,7 @@ export function AttributeBars({
   const chartHeight = Math.max(240, chartRows.length * 36 + 40)
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex h-full flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-text">

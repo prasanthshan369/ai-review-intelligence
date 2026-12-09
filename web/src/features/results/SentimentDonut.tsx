@@ -16,6 +16,7 @@ interface SentimentSlice {
   percent: number
   fill: string
   badgeVariant: BadgeVariant
+  textClass: string
 }
 
 interface TooltipEntryPayload {
@@ -47,7 +48,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
   const colors = useChartColors()
   const counts = sentimentCounts(results)
 
-  const slices: SentimentSlice[] = SENTIMENT_META.map(({ name, colorKey, badgeVariant }) => {
+  const slices: SentimentSlice[] = SENTIMENT_META.map(({ name, colorKey, badgeVariant, textClass }) => {
     const count = counts[name]
     return {
       name,
@@ -55,13 +56,14 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
       percent: counts.succeeded > 0 ? (count / counts.succeeded) * 100 : 0,
       fill: colors[colorKey],
       badgeVariant,
+      textClass,
     }
   })
 
   const chartSlices = slices.filter((item) => item.count > 0)
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex h-full flex-col">
       <div>
         <h2 className="text-base font-semibold tracking-tight text-text">Review Sentiment</h2>
         <p className="mt-0.5 text-xs text-muted">
@@ -75,7 +77,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
         </div>
       ) : (
         <div className="mt-4 flex flex-1 flex-col justify-between gap-5">
-          <div className="relative h-60 w-full">
+          <div className="relative h-60 w-full lg:h-auto lg:min-h-60 lg:flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -84,8 +86,8 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius="62%"
-                  outerRadius="88%"
+                  innerRadius="64%"
+                  outerRadius="92%"
                   paddingAngle={chartSlices.length > 1 ? 2 : 0}
                   stroke="none"
                 />
@@ -93,7 +95,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-semibold tracking-tight text-text">
+              <span className="text-3xl font-semibold tracking-tight text-text">
                 {counts.succeeded}
               </span>
               <span className="text-xs text-muted">succeeded</span>
@@ -114,7 +116,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
                   />
                   {item.name}
                 </Badge>
-                <span className="font-mono font-medium text-text">
+                <span className={`font-mono font-semibold ${item.textClass}`}>
                   {item.count} ({item.percent.toFixed(0)}%)
                 </span>
               </li>

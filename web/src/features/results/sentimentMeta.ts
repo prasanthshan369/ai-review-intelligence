@@ -7,11 +7,13 @@ export const SENTIMENT_META: ReadonlyArray<{
   name: Sentiment
   colorKey: SentimentColorKey
   badgeVariant: BadgeVariant
+  /** Text colour from the same theme token as the badge, readable on cards in both themes. */
+  textClass: string
 }> = [
-  { name: 'Positive', colorKey: 'positive', badgeVariant: 'positive' },
-  { name: 'Negative', colorKey: 'negative', badgeVariant: 'negative' },
-  { name: 'Neutral', colorKey: 'neutral', badgeVariant: 'neutral' },
-  { name: 'Mixed', colorKey: 'mixed', badgeVariant: 'mixed' },
+  { name: 'Positive', colorKey: 'positive', badgeVariant: 'positive', textClass: 'text-positive' },
+  { name: 'Negative', colorKey: 'negative', badgeVariant: 'negative', textClass: 'text-negative' },
+  { name: 'Neutral', colorKey: 'neutral', badgeVariant: 'neutral', textClass: 'text-neutral' },
+  { name: 'Mixed', colorKey: 'mixed', badgeVariant: 'mixed', textClass: 'text-mixed' },
 ]
 
 export const SENTIMENT_BADGE_VARIANTS = Object.fromEntries(

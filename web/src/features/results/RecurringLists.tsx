@@ -32,7 +32,7 @@ function RecurringCard({
   countLabel,
 }: RecurringCardProps) {
   return (
-    <Card>
+    <Card className="h-full">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-text">

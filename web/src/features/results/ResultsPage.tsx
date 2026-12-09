@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Eye, MessageSquareReply, Upload } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { ArrowLeft, CheckCircle2, Eye, MessageSquareReply, Upload, X } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
 import {
   clearLastAnalysisJobId,
@@ -28,6 +28,11 @@ import { RetryableError } from '@/shared/ui/RetryableError'
 
 export function ResultsPage() {
   const { jobId } = useParams<{ jobId: string }>()
+  const location = useLocation()
+  const isSampleReadyNav = Boolean(
+    (location.state as { sampleReady?: boolean } | null)?.sampleReady,
+  )
+  const [showSampleReadyBanner, setShowSampleReadyBanner] = useState(isSampleReadyNav)
   const [selectedBusiness, setSelectedBusiness] = useState('')
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -170,6 +175,28 @@ export function ResultsPage() {
         </div>
       </div>
 
+      {showSampleReadyBanner && isCompleted ? (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-text"
+        >
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+            <span>
+              Sample data ready — showing simulated AI analysis for the demo reviews.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSampleReadyBanner(false)}
+            aria-label="Dismiss sample data notice"
+            className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-text"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
       {jobId && isCompleted ? (
         <Card
           padding="sm"
@@ -241,10 +268,10 @@ export function ResultsPage() {
         <div className="space-y-6">
           <SummaryCards batch={resultsQuery.data} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 lg:h-full">
               <SentimentDonut results={resultsQuery.data.results} />
             </div>
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 lg:h-full">
               <AttributeBars
                 attributeImportance={resultsQuery.data.attribute_importance}
                 selectedBusiness={selectedBusiness}
