@@ -13,6 +13,7 @@ COPY migrations ./migrations
 COPY core ./core
 COPY api ./api
 COPY data/samples/mock_gbp_reviews.json ./data/samples/mock_gbp_reviews.json
+COPY data/samples/response_sample_input.xlsx ./data/samples/response_sample_input.xlsx
 
 RUN adduser --disabled-password --gecos "" appuser \
     && chown -R appuser:appuser /app

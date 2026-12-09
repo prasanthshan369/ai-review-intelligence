@@ -17,6 +17,7 @@ scripts
 data/output
 data/qdrant
 data/samples/*.xlsx
+!data/samples/response_sample_input.xlsx
 data/samples/brand_voices.json
 docker-compose.yml
 pyproject.toml

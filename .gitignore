@@ -41,3 +41,4 @@ data/uploads/*
 !data/uploads/.gitkeep
 /docs/reference
 /docs/prep
+PROJECT_LEARNING_NOTES.md
