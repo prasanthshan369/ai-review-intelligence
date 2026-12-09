@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, History, RotateCcw, X } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { formatCreatedAt } from '@/features/jobs/formatJobTime'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
 import {
   clearLastAnalysisJobId,
   getLastAnalysisJobId,
   setLastAnalysisJobId,
 } from '@/features/jobs/lastJobStorage'
-import { loadDemoWorkbook } from '@/features/upload/demoSample'
+import { useJobStatus } from '@/features/jobs/useJobStatus'
+import { getActiveUpload } from '@/features/upload/activeUploadStorage'
+import { runDemoSample } from '@/features/upload/demoSample'
 import { HowItWorks } from '@/features/upload/HowItWorks'
-import {
-  UnifiedUploadCard,
-  type UnifiedUploadCardHandle,
-} from '@/features/upload/UnifiedUploadCard'
+import { UnifiedUploadCard } from '@/features/upload/UnifiedUploadCard'
 import type { RowError } from '@/shared/api/types'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
@@ -47,6 +47,23 @@ function SkippedRowsTable({ rowErrors }: { rowErrors: RowError[] }) {
   )
 }
 
+function formatInputFilename(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null
+  }
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return null
+  }
+  if (trimmed.startsWith('demo-sample:')) {
+    return trimmed.slice('demo-sample:'.length)
+  }
+  if (trimmed.startsWith('agent3-import:')) {
+    return trimmed.slice('agent3-import:'.length)
+  }
+  return trimmed
+}
+
 function RecentAnalysisBanner({
   jobId,
   onDismiss,
@@ -54,6 +71,21 @@ function RecentAnalysisBanner({
   jobId: string
   onDismiss: () => void
 }) {
+  const { data: job, isError, error } = useJobStatus(jobId)
+
+  useEffect(() => {
+    if (isError && error.status === 404) {
+      onDismiss()
+    }
+  }, [error, isError, onDismiss])
+
+  if (job && job.status !== 'completed') {
+    return null
+  }
+
+  const filename = formatInputFilename(job?.input_filename)
+  const analysedAt = job ? formatCreatedAt(job.finished_at ?? job.created_at) : null
+
   return (
     <Card
       padding="sm"
@@ -68,11 +100,14 @@ function RecentAnalysisBanner({
         <div>
           <p className="text-sm font-semibold text-text">Previous analysis available</p>
           <p className="mt-0.5 text-xs text-muted">
-            Return to your recent results for job{' '}
-            <code title={jobId} className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-text">
-              {jobId.slice(0, 8)}
-            </code>{' '}
-            without re-uploading.
+            {filename ? (
+              <>
+                <span className="font-medium text-text">{filename}</span>
+                {analysedAt ? ` · Analysed ${analysedAt}` : ''}
+              </>
+            ) : (
+              'Return to your most recent completed analysis without re-uploading.'
+            )}
           </p>
         </div>
       </div>
@@ -100,12 +135,24 @@ function RecentAnalysisBanner({
 }
 
 export function UploadPage() {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeJobId = searchParams.get('job')?.trim() || null
   const [recentJobId, setRecentJobId] = useState<string | null>(() => getLastAnalysisJobId())
-  const uploadCardRef = useRef<UnifiedUploadCardHandle | null>(null)
+  const [isAutoReplyActive, setIsAutoReplyActive] = useState<boolean>(() =>
+    Boolean(getActiveUpload()),
+  )
+  const [isUploadBusy, setIsUploadBusy] = useState(false)
   const [isLoadingSample, setIsLoadingSample] = useState(false)
   const [sampleError, setSampleError] = useState<string | null>(null)
+  const isTrySampleRunningRef = useRef(false)
+  const demoAbortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    return () => {
+      demoAbortRef.current?.abort()
+    }
+  }, [])
 
   useEffect(() => {
     if (activeJobId) {
@@ -119,15 +166,36 @@ export function UploadPage() {
   }
 
   async function handleTrySample() {
+    if (isTrySampleRunningRef.current || isUploadBusy) {
+      return
+    }
+    isTrySampleRunningRef.current = true
+    const controller = new AbortController()
+    demoAbortRef.current = controller
     setSampleError(null)
     setIsLoadingSample(true)
     try {
-      const file = await loadDemoWorkbook()
-      uploadCardRef.current?.submitSampleFile(file)
+      const jobId = await runDemoSample(controller.signal)
+      if (controller.signal.aborted) {
+        return
+      }
+      handleJobStarted(jobId)
+      void navigate(`/results/${encodeURIComponent(jobId)}`, {
+        state: { sampleReady: true },
+      })
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return
+      }
       setSampleError(err instanceof Error ? err.message : 'Sample data could not be loaded')
     } finally {
-      setIsLoadingSample(false)
+      isTrySampleRunningRef.current = false
+      if (demoAbortRef.current === controller) {
+        demoAbortRef.current = null
+      }
+      if (!controller.signal.aborted) {
+        setIsLoadingSample(false)
+      }
     }
   }
 
@@ -150,17 +218,19 @@ export function UploadPage() {
       // Fill the viewport below the header on wide screens: upload card and the How it works
       // banner sit side by side and stretch, so no large blank area is left at the bottom.
       <div className="flex flex-col gap-6 lg:min-h-[calc(100vh-7.5rem)]">
-        {recentJobId ? (
+        {recentJobId && !isAutoReplyActive ? (
           <RecentAnalysisBanner jobId={recentJobId} onDismiss={handleDismissRecent} />
         ) : null}
         <div className="grid gap-6 lg:flex-1 lg:grid-cols-[3fr_2fr]">
           <UnifiedUploadCard
-            ref={uploadCardRef}
             onJobStarted={handleJobStarted}
+            onActiveUploadChange={setIsAutoReplyActive}
+            onBusyChange={setIsUploadBusy}
           />
           <HowItWorks
             onTrySample={handleTrySample}
             isTryingSample={isLoadingSample}
+            disabled={isUploadBusy}
             sampleError={sampleError}
           />
         </div>

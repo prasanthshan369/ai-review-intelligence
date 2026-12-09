@@ -92,14 +92,20 @@ const REQUIRED_COLUMNS = [
 const OPTIONAL_COLUMNS = ['GBP Location ID', 'Reviewer Name', 'Review Date', 'Business Description']
 
 interface HowItWorksProps {
-  /** Runs the normal upload flow with the bundled demo workbook. */
+  /** Runs the demo flow with the bundled sample workbook. */
   onTrySample?: () => void
   isTryingSample?: boolean
+  disabled?: boolean
   sampleError?: string | null
 }
 
 /** The one place that uses the brand gradient; all text stays full white for contrast. */
-export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }: HowItWorksProps) {
+export function HowItWorks({
+  onTrySample,
+  isTryingSample = false,
+  disabled = false,
+  sampleError,
+}: HowItWorksProps) {
   return (
     <section
       aria-label="How it works"
@@ -177,7 +183,8 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
             <button
               type="button"
               onClick={onTrySample}
-              disabled={isTryingSample}
+              disabled={isTryingSample || disabled}
+              aria-busy={isTryingSample}
               className="hero-button inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isTryingSample ? (
@@ -185,7 +192,7 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
               ) : (
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
               )}
-              Try with sample data
+              {isTryingSample ? 'Preparing demo...' : 'Try with sample data'}
             </button>
             <p className="text-center text-[11px] opacity-75">
               9 sample reviews across 5 categories · Runs on simulated AI
@@ -195,7 +202,10 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
       </div>
 
       {sampleError ? (
-        <p role="alert" className="text-sm font-semibold">
+        <p
+          role="alert"
+          className="rounded-lg border border-current/25 bg-current/10 px-3 py-2 text-xs font-medium"
+        >
           {sampleError}
         </p>
       ) : null}

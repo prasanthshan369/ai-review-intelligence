@@ -23,4 +23,19 @@ describe('HowItWorks', () => {
     )
     expect(onTrySample).toHaveBeenCalledTimes(1)
   })
+
+  it('shows Preparing demo... and disables the button while loading, and displays sampleError', () => {
+    renderWithProviders(
+      <HowItWorks
+        onTrySample={vi.fn()}
+        isTryingSample
+        sampleError="Sample analysis failed"
+      />,
+    )
+
+    const button = screen.getByRole('button', { name: /Preparing demo/ })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('Sample analysis failed')
+  })
 })

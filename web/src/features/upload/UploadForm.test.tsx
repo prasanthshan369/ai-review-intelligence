@@ -3,15 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLastAnalysisJobId, setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
+import { getActiveUpload, setActiveUpload } from '@/features/upload/activeUploadStorage'
 import { getAutoGenerateRepliesPreference } from '@/features/upload/autoRepliesStorage'
 import { UploadPage } from '@/features/upload/UploadPage'
 import * as responsesApi from '@/shared/api/responses'
+import * as reviewIntelligenceApi from '@/shared/api/reviewIntelligence'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
 vi.mock('@/shared/api/responses', () => ({
   uploadResponseWorkbook: vi.fn(),
   startResponseUpload: vi.fn(),
   getResponseUploadStatus: vi.fn(),
+  getResponseJob: vi.fn(),
   downloadResponseTemplate: vi.fn(),
 }))
 
@@ -146,8 +149,9 @@ describe('Unified upload flow via UploadPage', () => {
     expect(getLastAnalysisJobId()).toBe('a3-import-1')
   })
 
-  it('Case A: Generate Replies navigates directly to /responses?job=<id> without visiting results', async () => {
+  it('Case A: Generate Replies navigates directly to /responses?job=<id> without visiting results or overwriting lastAnalysisJobId', async () => {
     const user = userEvent.setup()
+    setLastAnalysisJobId('existing-a3-job')
     vi.mocked(responsesApi.uploadResponseWorkbook).mockResolvedValue({
       upload_id: 'up-a2',
       detected_kind: 'agent3_export',
@@ -182,6 +186,50 @@ describe('Unified upload flow via UploadPage', () => {
       expect(responsesApi.startResponseUpload).toHaveBeenCalledWith('up-a2', { mode: 'replies' })
     })
     expect(await screen.findByText('navigated to /responses?job=resp-2')).toBeInTheDocument()
+    expect(getLastAnalysisJobId()).toBe('existing-a3-job')
+  })
+
+  it('Case A: Generate Replies navigates to /responses?alreadyResponded=1 when response_job_id is null without overwriting lastAnalysisJobId', async () => {
+    const user = userEvent.setup()
+    setLastAnalysisJobId('existing-a3-job')
+    vi.mocked(responsesApi.uploadResponseWorkbook).mockResolvedValue({
+      upload_id: 'up-a3',
+      detected_kind: 'agent3_export',
+      format_version: '2',
+      review_count: 4,
+      valid_count: 4,
+      row_errors: [],
+      warnings: [],
+    })
+    vi.mocked(responsesApi.startResponseUpload).mockResolvedValue({
+      upload_id: 'up-a3',
+      detected_kind: 'agent3_export',
+      review_intelligence_job_id: 'a3-import-3',
+      response_job_id: null,
+    })
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<UploadPage />} />
+        <Route path="/responses" element={<LocationSpy />} />
+        <Route path="/results/:jobId" element={<LocationSpy />} />
+      </Routes>,
+      { initialEntries: ['/'] },
+    )
+
+    const input = document.getElementById('excel-upload-input') as HTMLInputElement
+    await user.upload(input, makeXlsxFile('agent3_export.xlsx'))
+    await screen.findByText('Analysis Export Detected', {}, { timeout: 4000 })
+
+    await user.click(screen.getByRole('button', { name: /Generate Replies/i }))
+
+    await waitFor(() => {
+      expect(responsesApi.startResponseUpload).toHaveBeenCalledWith('up-a3', { mode: 'replies' })
+    })
+    expect(
+      await screen.findByText('navigated to /responses?alreadyResponded=1'),
+    ).toBeInTheDocument()
+    expect(getLastAnalysisJobId()).toBe('existing-a3-job')
   })
 
   it('Case B: toggle defaults OFF, persists in localStorage, OFF Start Analysis navigates to /results/<id>', async () => {
@@ -358,8 +406,21 @@ describe('Unified upload flow via UploadPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows previous analysis banner with one-click navigation and dismiss without creating a duplicate job', async () => {
+  it('shows previous analysis banner with filename, date, one-click navigation, and dismiss without creating a duplicate job', async () => {
     setLastAnalysisJobId('job-prev-42')
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue({
+      job_id: 'job-prev-42',
+      type: 'agent3',
+      status: 'completed',
+      total: 9,
+      succeeded: 9,
+      failed: 0,
+      error: null,
+      created_at: '2026-12-09T10:00:00Z',
+      finished_at: '2026-12-09T10:02:00Z',
+      input_filename: 'demo-sample:Q4_reviews.xlsx',
+      is_demo: true,
+    })
     const user = userEvent.setup()
 
     renderWithProviders(
@@ -371,6 +432,8 @@ describe('Unified upload flow via UploadPage', () => {
     )
 
     expect(screen.getByText('Previous analysis available')).toBeInTheDocument()
+    expect(await screen.findByText('Q4_reviews.xlsx')).toBeInTheDocument()
+    expect(screen.getByText(/Analysed/)).toBeInTheDocument()
     expect(screen.getByText('Upload Reviews Workbook')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'How it works' })).toBeInTheDocument()
 
@@ -431,7 +494,100 @@ describe('Unified upload flow via UploadPage', () => {
     expect(screen.getByText(/Drop an Excel \(\.xlsx\) file here, or click to browse/i)).toBeInTheDocument()
   })
 
-  it('"Try with sample data" downloads the shared sample workbook and starts demo Agent 3', async () => {
+  it('"Try with sample data" shows a single loading state, waits for completion, and avoids duplicate loaders or repeated clicks', async () => {
+    let resolveUpload!: (value: Awaited<ReturnType<typeof responsesApi.uploadResponseWorkbook>>) => void
+    vi.mocked(responsesApi.downloadResponseTemplate).mockResolvedValue({
+      blob: new Blob(['xlsx-bytes']),
+      filename: 'response_sample_input.xlsx',
+    })
+    vi.mocked(responsesApi.uploadResponseWorkbook).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUpload = resolve
+        }),
+    )
+    vi.mocked(responsesApi.startResponseUpload).mockResolvedValue({
+      upload_id: 'up-sample',
+      detected_kind: 'raw_reviews',
+      review_intelligence_job_id: 'job-sample',
+      response_job_id: null,
+    })
+    vi.mocked(reviewIntelligenceApi.getJob)
+      .mockResolvedValueOnce({
+        job_id: 'job-sample',
+        type: 'agent3',
+        status: 'running',
+        total: 9,
+        succeeded: 4,
+        failed: 0,
+        created_at: '2026-01-01T00:00:00Z',
+        is_demo: true,
+      })
+      .mockResolvedValueOnce({
+        job_id: 'job-sample',
+        type: 'agent3',
+        status: 'completed',
+        total: 9,
+        succeeded: 9,
+        failed: 0,
+        created_at: '2026-01-01T00:00:00Z',
+        finished_at: '2026-01-01T00:00:02Z',
+        is_demo: true,
+      })
+
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<UploadPage />} />
+        <Route path="/results/:jobId" element={<LocationSpy />} />
+      </Routes>,
+      { initialEntries: ['/'] },
+    )
+
+    await user.click(screen.getByRole('button', { name: /Try with sample data/ }))
+
+    // Single loading state on the button; disabled against repeated clicks; no left-card progress flicker.
+    const loadingBtn = await screen.findByRole('button', { name: /Preparing demo/ })
+    expect(loadingBtn).toBeDisabled()
+    await user.click(loadingBtn)
+    expect(responsesApi.downloadResponseTemplate).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Preparing your workbook/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Processing your reviews/)).not.toBeInTheDocument()
+
+    resolveUpload({
+      upload_id: 'up-sample',
+      detected_kind: 'raw_reviews',
+      format_version: null,
+      review_count: 9,
+      valid_count: 9,
+      row_errors: [],
+      warnings: [],
+    })
+
+    await waitFor(() => {
+      expect(responsesApi.startResponseUpload).toHaveBeenCalledWith('up-sample', {
+        auto_generate_replies: false,
+        demo: true,
+      })
+    })
+    // Still not navigated while job status is 'running'.
+    expect(screen.queryByText('navigated to /results/job-sample')).not.toBeInTheDocument()
+
+    expect(await screen.findByText('navigated to /results/job-sample')).toBeInTheDocument()
+    expect(reviewIntelligenceApi.getJob).toHaveBeenCalledWith('job-sample')
+  })
+
+  it('shows a readable error when the sample workbook cannot be loaded', async () => {
+    vi.mocked(responsesApi.downloadResponseTemplate).mockRejectedValue(
+      new Error('Sample data could not be loaded (HTTP 404)'),
+    )
+    renderWithProviders(<UploadPage />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+    expect(await screen.findByText('Sample data could not be loaded (HTTP 404)')).toBeInTheDocument()
+    expect(responsesApi.uploadResponseWorkbook).not.toHaveBeenCalled()
+  })
+
+  it('shows a readable error and re-enables the button if the demo job fails', async () => {
     vi.mocked(responsesApi.downloadResponseTemplate).mockResolvedValue({
       blob: new Blob(['xlsx-bytes']),
       filename: 'response_sample_input.xlsx',
@@ -448,41 +604,211 @@ describe('Unified upload flow via UploadPage', () => {
     vi.mocked(responsesApi.startResponseUpload).mockResolvedValue({
       upload_id: 'up-sample',
       detected_kind: 'raw_reviews',
-      review_intelligence_job_id: 'job-sample',
+      review_intelligence_job_id: 'job-sample-fail',
       response_job_id: null,
+    })
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue({
+      job_id: 'job-sample-fail',
+      type: 'agent3',
+      status: 'failed',
+      total: 9,
+      succeeded: 0,
+      failed: 9,
+      error: 'Demo worker failed',
+      created_at: '2026-01-01T00:00:00Z',
+      is_demo: true,
+    })
+
+    renderWithProviders(<UploadPage />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Demo worker failed')
+    expect(screen.getByRole('button', { name: /Try with sample data/ })).toBeEnabled()
+  })
+
+  it('Auto-reply ON: displays real Agent 3 and Agent 4 progress counts, hides View analysis during analysis, and updates bar width from 0%', async () => {
+    const user = userEvent.setup()
+    vi.mocked(responsesApi.uploadResponseWorkbook).mockResolvedValue({
+      upload_id: 'up-prog-1',
+      detected_kind: 'raw_reviews',
+      format_version: null,
+      review_count: 9,
+      valid_count: 9,
+      row_errors: [],
+      warnings: [],
+    })
+    vi.mocked(responsesApi.startResponseUpload).mockResolvedValue({
+      upload_id: 'up-prog-1',
+      detected_kind: 'raw_reviews',
+      review_intelligence_job_id: 'a3-prog-1',
+      response_job_id: null,
+    })
+    vi.mocked(responsesApi.getResponseUploadStatus)
+      .mockResolvedValueOnce({
+        upload_id: 'up-prog-1',
+        detected_kind: 'raw_reviews',
+        status: 'analyzing',
+        review_intelligence_job_id: 'a3-prog-1',
+        response_job_id: null,
+        error: null,
+        warnings: [],
+      })
+      .mockResolvedValueOnce({
+        upload_id: 'up-prog-1',
+        detected_kind: 'raw_reviews',
+        status: 'generating',
+        review_intelligence_job_id: 'a3-prog-1',
+        response_job_id: 'resp-prog-1',
+        error: null,
+        warnings: [],
+      })
+      .mockResolvedValue({
+        upload_id: 'up-prog-1',
+        detected_kind: 'raw_reviews',
+        status: 'completed',
+        review_intelligence_job_id: 'a3-prog-1',
+        response_job_id: 'resp-prog-1',
+        error: null,
+        warnings: [],
+      })
+
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue({
+      job_id: 'a3-prog-1',
+      type: 'agent3',
+      status: 'running',
+      total: 9,
+      succeeded: 3,
+      failed: 1,
+      error: null,
+      created_at: '2026-12-09T10:00:00Z',
+      finished_at: null,
+      input_filename: 'reviews.xlsx',
+      is_demo: false,
+    })
+
+    vi.mocked(responsesApi.getResponseJob).mockResolvedValue({
+      job_id: 'resp-prog-1',
+      type: 'response',
+      status: 'running',
+      total: 9,
+      succeeded: 4,
+      failed: 0,
+      error: null,
+      created_at: '2026-12-09T10:01:00Z',
+      finished_at: null,
+      input_filename: 'review_intelligence_job:a3-prog-1',
+      is_demo: false,
     })
 
     renderWithProviders(
       <Routes>
         <Route path="/" element={<UploadPage />} />
-        <Route path="/results/:jobId" element={<LocationSpy />} />
+        <Route path="/responses" element={<LocationSpy />} />
       </Routes>,
       { initialEntries: ['/'] },
     )
 
-    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+    const input = document.getElementById('excel-upload-input') as HTMLInputElement
+    await user.upload(input, makeXlsxFile('reviews.xlsx'))
 
-    await waitFor(() => expect(responsesApi.uploadResponseWorkbook).toHaveBeenCalled())
-    expect(responsesApi.downloadResponseTemplate).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(responsesApi.uploadResponseWorkbook).mock.calls[0][0].name).toBe(
-      'response_sample_input.xlsx',
+    const toggle = await screen.findByRole(
+      'switch',
+      { name: /Automatically Generate AI Replies/i },
+      { timeout: 4000 },
     )
-    await waitFor(() => {
-      expect(responsesApi.startResponseUpload).toHaveBeenCalledWith('up-sample', {
-        auto_generate_replies: false,
-        demo: true,
-      })
+    if (!toggle.getAttribute('aria-checked') || toggle.getAttribute('aria-checked') === 'false') {
+      await user.click(toggle)
+    }
+
+    await user.click(screen.getByRole('button', { name: /Start Analysis/i }))
+
+    expect(await screen.findByText('4 of 9 reviews analysed (1 failed)')).toBeInTheDocument()
+    expect(screen.getByText('44%')).toBeInTheDocument()
+    const processingCard = screen.getByRole('status')
+    expect(processingCard.className).toContain('w-full')
+    expect(processingCard.className).toContain('items-center')
+    expect(processingCard.className).toContain('justify-center')
+    expect(processingCard.className).toContain('text-center')
+    expect(screen.queryByRole('link', { name: /View analysis/i })).not.toBeInTheDocument()
+
+    expect(await screen.findByText('Generating replies: 4 of 9', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByText('44%')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View analysis/i })).toHaveAttribute(
+      'href',
+      '/results/a3-prog-1',
+    )
+
+    expect(
+      await screen.findByText('navigated to /responses?job=resp-prog-1', {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(getActiveUpload()).toBeNull()
+  }, 12_000)
+
+  it('resumes active Auto-reply upload on return to UploadPage and hides previous analysis banner', async () => {
+    setLastAnalysisJobId('old-completed-job')
+    setActiveUpload({
+      uploadId: 'up-resume-1',
+      filename: 'resumed_batch.xlsx',
+      fileSize: 2048,
+      reviewIntelligenceJobId: 'a3-resume-1',
+      startedAt: '2026-12-09T10:00:00Z',
     })
-    expect(await screen.findByText('navigated to /results/job-sample')).toBeInTheDocument()
+
+    vi.mocked(responsesApi.getResponseUploadStatus).mockResolvedValue({
+      upload_id: 'up-resume-1',
+      detected_kind: 'raw_reviews',
+      status: 'analyzing',
+      review_intelligence_job_id: 'a3-resume-1',
+      response_job_id: null,
+      error: null,
+      warnings: [],
+    })
+    vi.mocked(reviewIntelligenceApi.getJob).mockResolvedValue({
+      job_id: 'a3-resume-1',
+      type: 'agent3',
+      status: 'running',
+      total: 9,
+      succeeded: 0,
+      failed: 0,
+      error: null,
+      created_at: '2026-12-09T10:00:00Z',
+      finished_at: null,
+      input_filename: 'resumed_batch.xlsx',
+      is_demo: false,
+    })
+
+    renderWithProviders(<UploadPage />)
+
+    expect(screen.getByText('resumed_batch.xlsx')).toBeInTheDocument()
+    expect(screen.queryByText('Previous analysis available')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Drop an Excel \(\.xlsx\) file here, or click to browse/i),
+    ).not.toBeInTheDocument()
+    expect(await screen.findByText('0 of 9 reviews analysed')).toBeInTheDocument()
   })
 
-  it('shows a readable error when the sample workbook cannot be loaded', async () => {
-    vi.mocked(responsesApi.downloadResponseTemplate).mockRejectedValue(
-      new Error('Sample data could not be loaded (HTTP 404)'),
-    )
+  it('clears active upload storage when upload status fails without starting Stage 2', async () => {
+    setActiveUpload({
+      uploadId: 'up-fail-1',
+      filename: 'broken.xlsx',
+      fileSize: 1024,
+      reviewIntelligenceJobId: 'a3-fail-1',
+      startedAt: '2026-12-09T10:00:00Z',
+    })
+    vi.mocked(responsesApi.getResponseUploadStatus).mockResolvedValue({
+      upload_id: 'up-fail-1',
+      detected_kind: 'raw_reviews',
+      status: 'failed',
+      review_intelligence_job_id: 'a3-fail-1',
+      response_job_id: null,
+      error: 'Review analysis failed: LLMError',
+      warnings: [],
+    })
+
     renderWithProviders(<UploadPage />)
-    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
-    expect(await screen.findByText('Sample data could not be loaded (HTTP 404)')).toBeInTheDocument()
-    expect(responsesApi.uploadResponseWorkbook).not.toHaveBeenCalled()
+
+    expect(await screen.findByText('Review analysis failed: LLMError')).toBeInTheDocument()
+    expect(getActiveUpload()).toBeNull()
+    expect(responsesApi.getResponseJob).not.toHaveBeenCalled()
   })
 })

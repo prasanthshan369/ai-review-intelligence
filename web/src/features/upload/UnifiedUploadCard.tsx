@@ -1,103 +1,56 @@
 import {
-  forwardRef,
   useEffect,
-  useImperativeHandle,
   useRef,
   useState,
   type DragEvent,
 } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { Download, FileSpreadsheet, Loader2, Upload, X } from 'lucide-react'
+import { useNavigate } from 'react-router'
 import {
-  AlertTriangle,
-  BarChart3,
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  FileSpreadsheet,
-  Loader2,
-  MessageSquareReply,
-  Upload,
-  X,
-} from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
-import { useJobStatus } from '@/features/jobs/useJobStatus'
+  clearActiveUpload,
+  getActiveUpload,
+  setActiveUpload,
+} from '@/features/upload/activeUploadStorage'
 import {
   getAutoGenerateRepliesPreference,
   setAutoGenerateRepliesPreference,
 } from '@/features/upload/autoRepliesStorage'
 import { formatFileSize, validateExcelFile } from '@/features/upload/fileValidation'
 import { ProcessingOptionsCard } from '@/features/upload/ProcessingOptionsCard'
-import {
-  UploadProgressStepper,
-  type UploadStepperStatuses,
-} from '@/features/upload/UploadProgressStepper'
+import { UploadInspectionSummary } from '@/features/upload/UploadInspectionSummary'
+import { UploadProgressStepper } from '@/features/upload/UploadProgressStepper'
+import { getUploadStepperStatuses } from '@/features/upload/uploadStepperStatus'
+import { useUploadWorkflowTracking } from '@/features/upload/useUploadWorkflowTracking'
+import { WorkflowProgressPanel } from '@/features/upload/WorkflowProgressPanel'
 import type { ApiError } from '@/shared/api/errors'
-import { responseKeys } from '@/shared/api/queryKeys'
 import {
   downloadResponseTemplate,
-  getResponseUploadStatus,
   startResponseUpload,
   uploadResponseWorkbook,
 } from '@/shared/api/responses'
 import type { ResponseUploadCreated, ResponseUploadStartRequest } from '@/shared/api/types'
-import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ErrorMessage } from '@/shared/ui/ErrorMessage'
 import { saveBlob } from '@/shared/utils/saveBlob'
 
-const POLL_INTERVAL_MS = 2_000
 const MIN_PROGRESS_DISPLAY_MS = 1_800
 const MIN_TRACKING_COMPLETE_MS = 900
 
-export interface UnifiedUploadCardHandle {
-  submitSampleFile: (file: File) => void
-}
-
 interface UnifiedUploadCardProps {
   onJobStarted?: (reviewIntelligenceJobId: string) => void
+  onActiveUploadChange?: (isActive: boolean) => void
+  onBusyChange?: (isBusy: boolean) => void
 }
 
-function getUploadStepperStatuses({
-  isUploading,
-  uploadPercent,
-  inspected,
-  visualStage,
-  uploadError,
-}: {
-  isUploading: boolean
-  uploadPercent: number | null
-  inspected: ResponseUploadCreated | null
-  visualStage: 2 | 3 | 4
-  uploadError: ApiError | null
-}): UploadStepperStatuses {
-  if (inspected && !isUploading) {
-    if (visualStage === 2) {
-      return { upload: 'completed', detect: 'active', validate: 'pending' }
-    }
-    if (visualStage === 3) {
-      return { upload: 'completed', detect: 'completed', validate: 'active' }
-    }
-    return { upload: 'completed', detect: 'completed', validate: 'completed' }
-  }
-  if (uploadError) {
-    if (uploadError.missingColumns?.length || uploadError.status === 422) {
-      return { upload: 'completed', detect: 'completed', validate: 'failed' }
-    }
-    if ((uploadPercent ?? 0) >= 100) {
-      return { upload: 'completed', detect: 'failed', validate: 'pending' }
-    }
-    return { upload: 'failed', detect: 'pending', validate: 'pending' }
-  }
-  if (isUploading && (uploadPercent ?? 0) >= 100) {
-    return { upload: 'completed', detect: 'active', validate: 'pending' }
-  }
-  return { upload: 'active', detect: 'pending', validate: 'pending' }
-}
-
-export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUploadCardProps>(
-  function UnifiedUploadCard({ onJobStarted }, ref) {
+export function UnifiedUploadCard({
+  onJobStarted,
+  onActiveUploadChange,
+  onBusyChange,
+}: UnifiedUploadCardProps) {
   const navigate = useNavigate()
+  const [resumedUpload, setResumedUpload] = useState(() => getActiveUpload())
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [validationError, setValidationError] = useState<ApiError | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -106,7 +59,9 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
   const [visualStage, setVisualStage] = useState<2 | 3 | 4>(2)
   const [minDisplayElapsed, setMinDisplayElapsed] = useState(false)
   const uploadStartedAtRef = useRef<number | null>(null)
-  const [trackingUploadId, setTrackingUploadId] = useState<string | null>(null)
+  const [trackingUploadId, setTrackingUploadId] = useState<string | null>(
+    () => getActiveUpload()?.uploadId ?? null,
+  )
   const [autoGenerateReplies, setAutoGenerateReplies] = useState<boolean>(() =>
     getAutoGenerateRepliesPreference(),
   )
@@ -125,18 +80,37 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
       options: Partial<ResponseUploadStartRequest>
     }) => startResponseUpload(uploadId, options),
     onSuccess: (data, variables) => {
-      if (data.review_intelligence_job_id) {
+      if (
+        data.review_intelligence_job_id &&
+        variables.options.mode !== 'replies' &&
+        !variables.options.auto_generate_replies
+      ) {
         onJobStarted?.(data.review_intelligence_job_id)
       }
       if (data.response_job_id) {
         void navigate(`/responses?job=${encodeURIComponent(data.response_job_id)}`)
         return
       }
-      if (data.detected_kind === 'agent3_export' && data.review_intelligence_job_id) {
-        void navigate(`/results/${encodeURIComponent(data.review_intelligence_job_id)}`)
-        return
+      if (data.detected_kind === 'agent3_export') {
+        if (variables.options.mode === 'replies') {
+          void navigate('/responses?alreadyResponded=1')
+          return
+        }
+        if (data.review_intelligence_job_id) {
+          void navigate(`/results/${encodeURIComponent(data.review_intelligence_job_id)}`)
+          return
+        }
       }
       if (variables.options.auto_generate_replies) {
+        const fileMeta = {
+          uploadId: data.upload_id,
+          filename: selectedFile?.name ?? resumedUpload?.filename ?? 'reviews.xlsx',
+          fileSize: selectedFile?.size ?? resumedUpload?.fileSize ?? 0,
+          reviewIntelligenceJobId: data.review_intelligence_job_id ?? null,
+          startedAt: new Date().toISOString(),
+        }
+        setActiveUpload(fileMeta)
+        setResumedUpload(fileMeta)
         setTrackingUploadId(data.upload_id)
       } else if (data.review_intelligence_job_id) {
         void navigate(`/results/${encodeURIComponent(data.review_intelligence_job_id)}`)
@@ -145,7 +119,7 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
   })
 
   const uploadMutation = useMutation({
-    mutationFn: ({ file }: { file: File; demo?: boolean }) =>
+    mutationFn: ({ file }: { file: File }) =>
       uploadResponseWorkbook(file, (percent) => setUploadPercent(percent)),
     onMutate: () => {
       uploadStartedAtRef.current = Date.now()
@@ -155,39 +129,43 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
       setInspected(null)
       setTrackingUploadId(null)
     },
-    onSuccess: (data, variables) => {
+    onSuccess: (data) => {
       setUploadPercent(100)
       setInspected(data)
-      if (variables.demo) {
-        startMutation.mutate({
-          uploadId: data.upload_id,
-          options: { auto_generate_replies: false, demo: true },
-        })
-      }
     },
   })
 
-  const statusQuery = useQuery({
-    queryKey: responseKeys.upload(trackingUploadId ?? ''),
-    queryFn: () => getResponseUploadStatus(trackingUploadId ?? ''),
-    enabled: Boolean(trackingUploadId),
-    refetchInterval: (query) => {
-      if (query.state.status === 'error') return false
-      const st = query.state.data?.status
-      return st === 'ready' || st === 'analyzing' || st === 'generating'
-        ? POLL_INTERVAL_MS
-        : false
-    },
-  })
+  const {
+    statusQuery,
+    trackedStatus,
+    analyzingJob,
+    analyzedCount,
+    analyzingPercent,
+    responseJob,
+    generatedCount,
+    responsePercent,
+    isAgent3Completed,
+  } = useUploadWorkflowTracking(trackingUploadId)
 
-  const trackedStatus = statusQuery.data
-  const analyzingJobQuery = useJobStatus(
-    trackedStatus?.status === 'analyzing'
-      ? (trackedStatus.review_intelligence_job_id ?? null)
-      : null,
-  )
-  const analyzingJob = analyzingJobQuery.data
-  const analyzedCount = analyzingJob ? analyzingJob.succeeded + analyzingJob.failed : 0
+  useEffect(() => {
+    if (isAgent3Completed && trackedStatus?.review_intelligence_job_id) {
+      onJobStarted?.(trackedStatus.review_intelligence_job_id)
+    }
+  }, [isAgent3Completed, onJobStarted, trackedStatus?.review_intelligence_job_id])
+
+  useEffect(() => {
+    if (trackedStatus?.status === 'failed') {
+      clearActiveUpload()
+    }
+  }, [trackedStatus?.status])
+
+  const isTrackingNotFound = statusQuery.isError && statusQuery.error.status === 404
+
+  useEffect(() => {
+    if (isTrackingNotFound) {
+      clearActiveUpload()
+    }
+  }, [isTrackingNotFound])
 
   useEffect(() => {
     if (!inspected || uploadMutation.isPending || minDisplayElapsed) {
@@ -219,28 +197,13 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
     if (!trackedStatus?.response_job_id || trackedStatus.status !== 'completed') {
       return
     }
+    clearActiveUpload()
     const responseJobId = trackedStatus.response_job_id
     const timerId = window.setTimeout(() => {
       void navigate(`/responses?job=${encodeURIComponent(responseJobId)}`)
     }, MIN_TRACKING_COMPLETE_MS)
     return () => window.clearTimeout(timerId)
   }, [navigate, trackedStatus?.response_job_id, trackedStatus?.status])
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      submitSampleFile: (file: File) => {
-        uploadMutation.reset()
-        startMutation.reset()
-        setValidationError(null)
-        setSelectedFile(file)
-        uploadMutation.mutate({ file, demo: true })
-      },
-    }),
-    // Mutations are stable across renders in TanStack Query.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
 
   function handleSelectFile(file: File | undefined) {
     if (!file || uploadMutation.isPending || trackingUploadId) {
@@ -264,7 +227,9 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
   function handleResetFile() {
     uploadMutation.reset()
     startMutation.reset()
+    clearActiveUpload()
     uploadStartedAtRef.current = null
+    setResumedUpload(null)
     setSelectedFile(null)
     setValidationError(null)
     setUploadPercent(null)
@@ -299,14 +264,32 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
     handleSelectFile(event.dataTransfer.files[0])
   }
 
+  const displayedFile = selectedFile
+    ? { name: selectedFile.name, size: selectedFile.size }
+    : resumedUpload && !isTrackingNotFound
+      ? { name: resumedUpload.filename, size: resumedUpload.fileSize }
+      : null
   const displayedError =
-    validationError ?? uploadMutation.error ?? startMutation.error ?? statusQuery.error ?? null
+    validationError ??
+    uploadMutation.error ??
+    startMutation.error ??
+    (isTrackingNotFound ? null : statusQuery.error) ??
+    null
   const isUploading = uploadMutation.isPending
-  const isTracking = Boolean(trackingUploadId) && trackedStatus?.status !== 'failed'
+  const isTracking =
+    Boolean(trackingUploadId) && !isTrackingNotFound && trackedStatus?.status !== 'failed'
   const isProcessingWorkflow = isTracking || startMutation.isPending
   const includesReplyStep =
     isTracking || Boolean(startMutation.variables?.options.auto_generate_replies)
   const isBusy = isUploading || isProcessingWorkflow
+
+  useEffect(() => {
+    onActiveUploadChange?.(isProcessingWorkflow)
+  }, [isProcessingWorkflow, onActiveUploadChange])
+
+  useEffect(() => {
+    onBusyChange?.(isBusy)
+  }, [isBusy, onBusyChange])
   const stepperStatuses = getUploadStepperStatuses({
     isUploading,
     uploadPercent,
@@ -319,8 +302,6 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
     (isUploading || Boolean(uploadMutation.error) || (Boolean(inspected) && !minDisplayElapsed))
   const showDetailsCard =
     !isUploading && Boolean(inspected) && minDisplayElapsed && !isProcessingWorkflow
-  const warnings = inspected?.warnings ?? []
-  const rowErrors = inspected?.row_errors ?? []
 
   return (
     <Card className="flex h-full flex-col">
@@ -354,7 +335,7 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
       <div
         className={[
           'mx-auto mt-3 flex w-full max-w-2xl flex-1 flex-col gap-3 py-1',
-          !selectedFile ? 'justify-center' : 'justify-start',
+          !displayedFile ? 'justify-center' : 'justify-start',
         ].join(' ')}
       >
         <input
@@ -369,12 +350,16 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
           }}
         />
 
-        {selectedFile ? (
+        {displayedFile ? (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted px-3 py-2 text-sm">
             <div className="flex min-w-0 items-center gap-2.5">
               <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
-              <span className="truncate font-medium text-text">{selectedFile.name}</span>
-              <span className="shrink-0 text-xs text-muted">{formatFileSize(selectedFile.size)}</span>
+              <span className="truncate font-medium text-text">{displayedFile.name}</span>
+              {displayedFile.size > 0 ? (
+                <span className="shrink-0 text-xs text-muted">
+                  {formatFileSize(displayedFile.size)}
+                </span>
+              ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <label
@@ -449,343 +434,33 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
               />
             ) : null}
             {showDetailsCard && inspected ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Workbook uploaded and validated successfully · Format detected
-                  </span>
-                  <Badge variant={inspected.detected_kind === 'agent3_export' ? 'success' : 'info'}>
-                    {inspected.detected_kind === 'agent3_export'
-                      ? 'Analysis Export Detected'
-                      : 'Raw Review Excel Detected'}
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="flex items-center justify-between rounded-md border border-border bg-surface-muted px-2.5 py-1.5 text-xs">
-                    <span className="text-muted">Total</span>
-                    <strong className="font-semibold text-text">{inspected.review_count}</strong>
-                  </div>
-                  <div className="flex items-center justify-between rounded-md border border-border bg-surface-muted px-2.5 py-1.5 text-xs">
-                    <span className="text-muted">Valid</span>
-                    <strong className="font-semibold text-success">{inspected.valid_count}</strong>
-                  </div>
-                  <div className="flex items-center justify-between rounded-md border border-border bg-surface-muted px-2.5 py-1.5 text-xs">
-                    <span className="text-muted">Invalid</span>
-                    <strong
-                      className={
-                        rowErrors.length > 0
-                          ? 'font-semibold text-warning'
-                          : 'font-semibold text-text'
-                      }
-                    >
-                      {rowErrors.length}
-                    </strong>
-                  </div>
-                </div>
-
-                {inspected.summary ? (
-                  <div
-                    aria-label="Upload deduplication summary"
-                    className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-                  >
-                    <div className="flex items-center justify-between rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs">
-                      <span className="text-muted">New</span>
-                      <strong className="font-semibold text-brand">
-                        {inspected.summary.new_reviews}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs">
-                      <span className="text-muted">Updated</span>
-                      <strong className="font-semibold text-text">
-                        {inspected.summary.updated_reviews}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs">
-                      <span className="text-muted">Skipped</span>
-                      <strong className="font-semibold text-success">
-                        {inspected.summary.already_processed}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs">
-                      <span className="text-muted">To analyze</span>
-                      <strong className="font-semibold text-text">
-                        {inspected.summary.reviews_sent_to_gemini}
-                      </strong>
-                    </div>
-                  </div>
-                ) : null}
-
-                {warnings.length > 0 ? (
-                  <div className="space-y-1 rounded-md border border-warning/30 bg-warning/10 p-2.5 text-xs text-text">
-                    {warnings.map((warning) => (
-                      <p key={warning} className="flex items-center gap-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                        <span>{warning}</span>
-                      </p>
-                    ))}
-                  </div>
-                ) : null}
-
-                {rowErrors.length > 0 ? (
-                  <div className="space-y-1 rounded-md border border-warning/30 bg-warning/10 p-2.5 text-xs text-text">
-                    <p className="font-semibold text-warning">
-                      Row validation issues ({rowErrors.length})
-                    </p>
-                    <ul className="max-h-24 space-y-0.5 overflow-y-auto text-muted">
-                      {rowErrors.map((err) => (
-                        <li key={`${err.row_number}-${err.review_id ?? ''}`}>
-                          Row {err.row_number} ({err.review_id ?? '—'}): {err.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {!isTracking && inspected.detected_kind === 'agent3_export' ? (
-                  <div className="space-y-2 border-t border-border pt-3">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="w-full"
-                        onClick={() =>
-                          startMutation.mutate({
-                            uploadId: inspected.upload_id,
-                            options: { mode: 'view' },
-                          })
-                        }
-                        disabled={startMutation.isPending}
-                      >
-                        {startMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                        )}
-                        View Analysis
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="primary"
-                        className="w-full"
-                        onClick={() =>
-                          startMutation.mutate({
-                            uploadId: inspected.upload_id,
-                            options: { mode: 'replies' },
-                          })
-                        }
-                        disabled={startMutation.isPending}
-                      >
-                        {startMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
-                        )}
-                        Generate Replies
-                      </Button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleResetFile}
-                      disabled={startMutation.isPending}
-                      className="w-full py-1 text-center text-xs font-medium text-muted transition-colors hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Choose another file
-                    </button>
-                  </div>
-                ) : null}
-              </>
+              <UploadInspectionSummary
+                inspected={inspected}
+                isTracking={isTracking}
+                isStarting={startMutation.isPending}
+                onStart={(mode) =>
+                  startMutation.mutate({ uploadId: inspected.upload_id, options: { mode } })
+                }
+                onChooseAnotherFile={handleResetFile}
+              />
             ) : null}
           </div>
         ) : null}
 
         {isProcessingWorkflow ? (
-          <div className="flex flex-1 items-center justify-center">
-            <div
-              role="status"
-              aria-live="polite"
-              className="mx-auto w-full max-w-md space-y-3 rounded-lg border border-border bg-surface-muted/50 p-4 text-xs"
-            >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h2 className="text-sm font-semibold text-text">
-                          {trackedStatus?.status === 'completed'
-                            ? 'Processing complete'
-                            : 'Processing your reviews…'}
-                        </h2>
-                        <p className="text-xs text-muted">
-                          {trackedStatus?.status === 'generating'
-                            ? 'Generating personalised AI replies…'
-                            : trackedStatus?.status === 'completed'
-                              ? 'Review analysis and AI replies are ready.'
-                              : 'Analysing sentiment, attributes, and preparing replies.'}
-                        </p>
-                      </div>
-                      {trackedStatus?.status === 'completed' ? (
-                        <Badge variant="success" className="shrink-0 px-2 py-0.5 text-[11px]">
-                          Completed
-                        </Badge>
-                      ) : (
-                        <Badge variant="info" className="shrink-0 px-2 py-0.5 text-[11px]">
-                          In progress
-                        </Badge>
-                      )}
-                    </div>
-
-                    <ol className="space-y-0">
-                      {/* Step 1: Review Analysis */}
-                      <li className="flex gap-3">
-                        <div className="flex flex-col items-center">
-                          {trackedStatus?.status === 'generating' ||
-                          trackedStatus?.status === 'completed' ? (
-                            <span
-                              aria-hidden="true"
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-success/40 bg-success/15 text-success"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            </span>
-                          ) : (
-                            <span
-                              aria-hidden="true"
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/15 text-brand"
-                            >
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            </span>
-                          )}
-                          {includesReplyStep ? (
-                            <span
-                              aria-hidden="true"
-                              className={[
-                                'my-1 min-h-3 w-px flex-1 transition-colors',
-                                trackedStatus?.status === 'generating' ||
-                                trackedStatus?.status === 'completed'
-                                  ? 'bg-success/50'
-                                  : 'bg-border',
-                              ].join(' ')}
-                            />
-                          ) : null}
-                        </div>
-
-                        <div
-                          className={[
-                            'mb-2 flex-1 rounded-lg px-2.5 py-1.5',
-                            trackedStatus?.status !== 'generating' &&
-                            trackedStatus?.status !== 'completed'
-                              ? 'border border-brand/35 bg-brand/10'
-                              : 'border border-transparent',
-                          ].join(' ')}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-text">1. Review Analysis</span>
-                            {trackedStatus?.status === 'generating' &&
-                            trackedStatus.review_intelligence_job_id ? (
-                              <Link
-                                to={`/results/${encodeURIComponent(trackedStatus.review_intelligence_job_id)}`}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-brand underline-offset-2 hover:underline"
-                              >
-                                View analysis
-                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                              </Link>
-                            ) : null}
-                          </div>
-
-                          {trackedStatus?.status !== 'generating' &&
-                          trackedStatus?.status !== 'completed' ? (
-                            <div className="mt-1.5 space-y-1">
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                                {analyzingJob && analyzingJob.total > 0 ? (
-                                  <div
-                                    className="h-full bg-brand transition-all duration-300"
-                                    style={{
-                                      width: `${Math.max(8, Math.min(100, Math.round((analyzedCount / analyzingJob.total) * 100)))}%`,
-                                    }}
-                                  />
-                                ) : (
-                                  <div className="h-full w-1/3 animate-pulse rounded-full bg-brand" />
-                                )}
-                              </div>
-                              <p className="text-[11px] text-muted">
-                                {startMutation.isPending && !isTracking
-                                  ? 'Starting analysis…'
-                                  : analyzingJob && analyzingJob.total > 0
-                                    ? `Analysing reviews… (${analyzedCount}/${analyzingJob.total})`
-                                    : 'Analysing reviews…'}
-                              </p>
-                            </div>
-                          ) : null}
-                        </div>
-                      </li>
-
-                      {/* Step 2: AI Reply Generation */}
-                      {includesReplyStep ? (
-                        <li className="flex gap-3">
-                          <div className="flex flex-col items-center">
-                            {trackedStatus?.status === 'completed' ? (
-                              <span
-                                aria-hidden="true"
-                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-success/40 bg-success/15 text-success"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              </span>
-                            ) : trackedStatus?.status === 'generating' ? (
-                              <span
-                                aria-hidden="true"
-                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/15 text-brand"
-                              >
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              </span>
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-medium text-muted"
-                              >
-                                2
-                              </span>
-                            )}
-                          </div>
-
-                          <div
-                            className={[
-                              'flex-1 rounded-lg px-2.5 py-1.5',
-                              trackedStatus?.status === 'generating'
-                                ? 'border border-brand/35 bg-brand/10'
-                                : 'border border-transparent',
-                            ].join(' ')}
-                          >
-                            <span
-                              className={[
-                                'font-medium',
-                                trackedStatus?.status === 'generating' ||
-                                trackedStatus?.status === 'completed'
-                                  ? 'text-text'
-                                  : 'text-muted',
-                              ].join(' ')}
-                            >
-                              2. AI Reply Generation
-                            </span>
-                            {trackedStatus?.status === 'generating' ? (
-                              <div className="mt-1.5 space-y-1">
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                                  <div className="h-full w-2/3 animate-pulse rounded-full bg-brand" />
-                                </div>
-                                <p className="text-[11px] text-muted">
-                                  Generating personalised replies & checking brand voice…
-                                </p>
-                              </div>
-                            ) : null}
-                          </div>
-                        </li>
-                      ) : null}
-                    </ol>
-
-                    {trackedStatus?.status === 'completed' ? (
-                      <p className="rounded-md border border-success/30 bg-success/10 px-3 py-1.5 text-center text-xs font-medium text-success">
-                        All done! Opening Replies & Approvals…
-                      </p>
-                    ) : null}
-            </div>
-          </div>
+          <WorkflowProgressPanel
+            trackedStatus={trackedStatus}
+            isTracking={isTracking}
+            isStarting={startMutation.isPending}
+            includesReplyStep={includesReplyStep}
+            isAgent3Completed={isAgent3Completed}
+            analyzingJob={analyzingJob}
+            analyzedCount={analyzedCount}
+            analyzingPercent={analyzingPercent}
+            responseJob={responseJob}
+            generatedCount={generatedCount}
+            responsePercent={responsePercent}
+          />
         ) : null}
 
         {showDetailsCard && !isTracking && inspected?.detected_kind === 'raw_reviews' ? (
@@ -835,4 +510,4 @@ export const UnifiedUploadCard = forwardRef<UnifiedUploadCardHandle, UnifiedUplo
       </div>
     </Card>
   )
-})
+}
