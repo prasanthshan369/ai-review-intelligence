@@ -85,13 +85,13 @@ Open `http://localhost:5173`:
 6. **Download Agent 4 Excel**: Click **Download Excel** on `/responses?job=<id>` to export `responses_<job_id>.xlsx` reflecting live DB approval and publishing statuses.
 
 ### Optional Swagger API Extras (`http://127.0.0.1:8000/docs`)
-- **Configure brand voice via DB**: `PUT /response/brand-voices` with an entry from `data/samples/brand_voices.json` (`Brand Settings` UI currently configures custom attributes only; brand voices are managed via API or CLI JSON).
+- **Configure brand voice**: in the UI open **Brand Profile** -> **Brand Voice & Replies**, or call `PUT /response/brand-voices` with an entry from `data/samples/brand_voices.json`.
 - **Mock GBP Review Import**: `GET /response/gbp/locations` -> pick `"locations/abc-cafe-velachery"` -> `POST /response/gbp/import` to ingest mock GBP reviews into an Agent 3 job, then run `POST /response/jobs`.
 
 ---
 
 ## Verification Note
-- Offline checks pass cleanly: `pytest -q` (`726 passed, 33 deselected`), `mypy core api` (103 files), `ruff check .`, and `web/` `npm test` (`26 files, 106 passed`) + `lint` + `typecheck` + `build`.
+- Offline checks pass cleanly: `pytest -q` (`798 passed, 44 deselected`), `pytest -m db` (`31 passed`), `mypy core api` (111 files), `ruff check .`, and `web/` `npm test` (`32 files, 168 passed`) + `lint` + `typecheck` + `build`.
 - PostgreSQL DB + API integration (`20` tests in `-m db`, incl. `test_api_response.py`) and browser `/responses` fake-mode verification passed in prior implementation steps (`STEP_11_COVERAGE_LIVE.md`, `FRONTEND_02_03_DRAWER_ACTIONS.md`).
 - Live Gemini + embeddings end to end passed once on 7 reviews using `gemini-3.5-flash-lite` + `gemini-embedding-2` (`data/output/response_live_lite.xlsx`, `COMPLIANCE_AUDIT.md`); full 12-review live batch, default `gemini-3.8-flash` (`429` quota block), Qdrant server mode, and real GBP publishing remain `Not live-tested` / `Mock`.
 

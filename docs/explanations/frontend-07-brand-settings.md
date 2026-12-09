@@ -2,6 +2,8 @@
 
 Date: 2026-12-07. Status: implemented (`pytest -q`, `pytest -m db`, `mypy core api`, `ruff check .`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` pass; live browser walkthrough not executed).
 
+> **Update 2026-12-09:** the brand name is now a dropdown of existing brands (collected from stored replies, `useKnownBrands`) plus **+ New brand**; the page opens on the most recently used brand and no longer uses `localStorage`. The category filter is hidden when the brand's category can be inferred from its custom attributes. The **Brand Voice & Replies** tab (`BrandVoiceForm.tsx`, `features/brands/voice/`) offers tone and language dropdowns (Auto-detect = empty), guideline suggestion chips, add/remove chips for vocabulary and avoid phrases, a similarity slider (Strict 0.80, Balanced = server default 0.85, Relaxed 0.90; lower = stricter; custom saved values are kept), an auto-approve switch, a static example reply (no AI call), and unsaved-changes / Saved feedback. The flow below describes the original typed brand input.
+
 ## Flow (`BrandSettingsPage` -> API -> Cache Refresh)
 
 ```mermaid

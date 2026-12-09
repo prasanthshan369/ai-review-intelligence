@@ -4,7 +4,7 @@ Date: 2026-12-07 (updated 2026-12-08).
 
 > [!NOTE]
 > **Verification status**:
-> - **Offline test suite (`pytest -q`)**: `726 passed, 33 deselected` across Agent 3 & Agent 4 (offline fake LLMs / in-memory fixtures).
+> - **Offline test suite (`pytest -q`)**: `798 passed, 44 deselected` (re-run 2026-12-09) across Agent 3 & Agent 4 (offline fake LLMs / in-memory fixtures).
 > - **DB + API integration tests (`pytest -m db`)**: `20` tests collected overall (`10` Agent 3 tests in `test_db_repositories.py` + `test_api_agent3.py`, verified on local PostgreSQL in prior steps; not re-run in this docs pass).
 > - **Live Gemini tests (`13` `@pytest.mark.live` tests)**: earlier Flash-Lite unit live tests passed on `gemini-3.5-flash-lite` (intermittent HTTP 503/429 observed); on 2026-12-08 a 7-review end-to-end live run succeeded on `gemini-3.5-flash-lite` ([COMPLIANCE_AUDIT.md](implementation/COMPLIANCE_AUDIT.md)), while default `gemini-3.8-flash` hit instant `429` quota limits and stays `Not live-tested`.
 > - **Agent 4 (`Review Response Intelligence Agent`)**: **Implemented** (GBP import/publish **Mock**); see [response-requirements-coverage.md](response-requirements-coverage.md).

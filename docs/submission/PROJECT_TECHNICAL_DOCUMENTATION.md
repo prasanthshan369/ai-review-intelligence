@@ -93,11 +93,12 @@ The **AI Review** page (`/results`) opens the latest completed job via `GET /rev
 ### 4.1 Human approval and publishing
 
 - Every generated reply is stored as **Pending**. Publishing requires an explicit **Publish** action, and only **Approved** replies can be published (`core/agents/response_generator/approval.py:ensure_publishable`). Nothing is published automatically.
-- Reviewers can edit (guardrails re-run), approve, or reject with a reason in **AI Responses**.
+- Reviewers can edit (guardrails re-run), approve, reject with a reason, or **regenerate** in **AI Responses**. Regenerate (`POST /responses/{id}/regenerate`) works only on the current, non-Approved, non-Published reply: it creates a new version and keeps the old one as superseded history (`GET /responses/{id}/history`). Versions and job links live in `responses` (`version`, `is_current`, `superseded_*`) and `job_responses` (migration `0004_response_versioning`).
+- Re-running reply generation never overwrites Approved, Published, Rejected or edited replies; if nothing is left to generate, `POST /jobs` returns `200` as a no-op.
 - Negative, Mixed, Flagged and low-uniqueness replies always need human approval. A brand setting `auto_approve_positive` (global `RESPONSE_AUTO_APPROVE_POSITIVE`) can pre-approve clean positive replies; it is **off by default**, and even then publishing stays a manual action.
 - Publishing uses `MockGBPPublisher` (`core/publishing/mock_publisher.py`): **Mock**. No network call; it returns a fake id `mock-gbp-reply-…`. A blank GBP Location ID fails, as the real API would. Publish status, date, errors and history are stored and failed publishes can be retried.
 
-**Endpoints (`/response`):** `POST /uploads`, `POST /uploads/{id}/start`, `GET /uploads/{id}`, `GET /template`, `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/results`, `GET /jobs/{id}/excel`, `GET /responses`, `GET|PATCH /responses/{id}`, `POST /responses/{id}/approve|reject|publish`, `GET /brand-voices/{brand_name}`, `PUT /brand-voices`, `GET /gbp/locations` and `POST /gbp/import` (**Mock**, local fixture).
+**Endpoints (`/response`):** `POST /uploads`, `POST /uploads/{id}/start`, `GET /uploads/{id}`, `GET /template`, `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/results`, `GET /jobs/{id}/excel`, `GET /responses`, `GET|PATCH /responses/{id}`, `GET /responses/{id}/history`, `POST /responses/{id}/approve|reject|regenerate|publish`, `GET /brand-voices/{brand_name}`, `PUT /brand-voices`, `GET /gbp/locations` and `POST /gbp/import` (**Mock**, local fixture).
 
 ---
 
@@ -107,8 +108,8 @@ The **AI Review** page (`/results`) opens the latest completed job via `GET /rev
 |---|---|---|
 | **Upload** | `/` | Single upload page, format detection, auto-reply toggle, sample data |
 | **AI Review** | `/results`, `/results/:jobId` | Agent 3 dashboard: charts, review table, evidence drawer, Excel download |
-| **AI Responses** | `/responses` | Agent 4 approval queue, edit/approve/reject/publish, publishing history |
-| **Brand Profile** | `/brands` | Custom attributes and brand voice |
+| **AI Responses** | `/responses` | Agent 4 approval queue, edit/approve/reject/regenerate/publish, version history, publishing history |
+| **Brand Profile** | `/brands` | Brand dropdown, custom attributes and brand voice (tone, language, guidelines, word chips, similarity slider, auto-approve switch) |
 
 Access is a shared demo passcode exchanged for a JWT. This is demo access control, not user accounts or roles.
 

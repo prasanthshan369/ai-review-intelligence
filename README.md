@@ -130,7 +130,7 @@ ai-review-intelligence/
   - **Agent 3 -> 4 CLI (quota-safe)**: `GEMINI_MODEL=gemini-3.5-flash-lite GEMINI_MAX_RETRIES=0 RESPONSE_CONCURRENCY=1 REVIEW_INTELLIGENCE_CONCURRENCY=1 RESPONSE_QDRANT_PATH=:memory: .venv/bin/python scripts/run_response_excel.py data/samples/response_sample_input.xlsx data/output/response_live.xlsx --brand-config data/samples/brand_voices.json --limit 2`
   - **FastAPI + UI**: Start `uvicorn api.main:app --reload` with `LLM_MODE=gemini` and run analyses + approvals via the React UI.
   - **Live pytest suite**: `.venv/bin/pytest -m live -q` (`13` tests; requires real `GEMINI_API_KEY`).
-- **Honest verification note**: In this documentation audit pass, all offline backend checks (`pytest -q`: `726 passed, 33 deselected`) and frontend checks (`npm test`: `26` files / `106 passed`) ran against fakes/mocks. Live Gemini tests (`@pytest.mark.live`) and DB integration tests (`@pytest.mark.db`, `20` collected) were not re-executed here; default `gemini-3.8-flash` remains `Not live-tested`. See [COMPLIANCE_AUDIT.md](docs/implementation/COMPLIANCE_AUDIT.md) for the recorded 2026-12-08 `gemini-3.5-flash-lite` 7-review run.
+- **Honest verification note**: In this documentation audit pass, all offline backend checks (`pytest -q`: `798 passed, 44 deselected`), DB integration tests (`pytest -m db`: `31 passed`) and frontend checks (`npm test`: `32` files / `168 passed`) ran against fakes/mocks on 2026-12-09. Live Gemini tests (`@pytest.mark.live`, `13` collected) were not re-executed here; default `gemini-3.8-flash` remains `Not live-tested`. See [COMPLIANCE_AUDIT.md](docs/implementation/COMPLIANCE_AUDIT.md) for the recorded 2026-12-08 `gemini-3.5-flash-lite` 7-review run.
 
 ---
 
@@ -247,7 +247,7 @@ Agent 4 (`/response/`, GBP publishing is **Mock**):
 
 | Method | Path | Purpose | Status codes |
 |---|---|---|---|
-| `POST` | `/response/jobs` | Generate replies for a completed review-intelligence job (`{"review_intelligence_job_id": ...}`), reusing its stored analysis; Published replies are skipped | `202`, `404`, `409`, `422`, `503` |
+| `POST` | `/response/jobs` | Generate replies for a completed review-intelligence job (`{"review_intelligence_job_id": ...}`), reusing its stored analysis; Approved, Published, Rejected and edited replies are never overwritten, and a job with nothing left to generate returns `200` as a no-op | `200`, `202`, `404`, `409`, `422`, `503` |
 | `GET` | `/response/jobs/{job_id}` | Agent 4 job status | `200`, `404`, `422` |
 | `GET` | `/response/jobs/{job_id}/results` | Responses with current approval/publishing state + counts | `200`, `404`, `409` |
 | `GET` | `/response/jobs/{job_id}/excel` | PDF output workbook (`Review Responses` + `Review Notes`) | `200`, `404`, `409` |
@@ -279,7 +279,7 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 - `/` (`UploadPage`): unified drag-and-drop `.xlsx` upload (auto-detecting Agent 3 v2 exports vs raw reviews, with idempotent deduplication summary and optional auto-reply chaining), **How it works** 3-step guide + downloadable sample (`GET /response/template`), and progress tracking.
 - `/results/:jobId` (`ResultsPage`): summary KPI cards, sentiment donut, top attributes stacked bar chart, recurring strengths/issues, searchable/filterable review table, `<mark>` evidence + `Not mentioned` drawer (`EvidenceDrawer`), `.xlsx` export, and primary **Generate replies** CTA.
 - `/responses` (`ResponsesPage`): Agent 4 dashboard summary tiles, **Approval queue** (`Pending` / `Flagged` / `Approved` / `Rejected` / `All`), detail drawer (`Edit & approve`, `Approve`, `Reject`, `Publish (Mock)`), **Publishing history** tab with demo banner, and `responses_<job_id>.xlsx` export.
-- `/brands` (`BrandSettingsPage`): debounced brand selector, indented category attribute tree, and custom attribute creation (`BrandVoice` stays configured via `PUT /response/brand-voices` or CLI JSON).
+- `/brands` (`BrandSettingsPage`, nav **Brand Profile**): brand dropdown of existing brands plus **+ New brand** (opens on the most recent brand), indented category attribute tree, custom attribute creation, and a **Brand Voice** tab (tone and language dropdowns, guideline suggestions, vocabulary / avoid-phrase chips, Strict / Balanced / Relaxed similarity slider, auto-approve switch, static example reply). Brand voices can also be set via `PUT /response/brand-voices` or CLI JSON.
 
 ---
 
@@ -290,11 +290,11 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 # 1. Offline suite (798 passed, 44 deselected: skips @pytest.mark.live and @pytest.mark.db via pyproject.toml)
 .venv/bin/pytest -q
 
-# 2. Static type checking & linting (110 source files clean)
+# 2. Static type checking & linting (111 source files clean)
 .venv/bin/mypy core api
 .venv/bin/ruff check .
 
-# 3. PostgreSQL + FastAPI integration tests (20 collected; requires running PostgreSQL + TEST_DATABASE_URL)
+# 3. PostgreSQL + FastAPI integration tests (31 passed; requires running PostgreSQL + TEST_DATABASE_URL)
 TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/gbp_review_intelligence_test .venv/bin/pytest -m db -q
 
 # 4. Live Gemini integration tests (13 collected; requires real GEMINI_API_KEY in .env; consumes API quota)
@@ -356,7 +356,7 @@ npm test           # Passed: 32 files, 168 tests
 | GBP review import | Mock | `core/gbp/review_source.py` + `data/samples/mock_gbp_reviews.json`; no Google call; real adapter Pending |
 | GBP publishing | Mock | `core/publishing/mock_publisher.py`; nothing is posted to Google; blank GBP Location ID fails |
 | Agent 4 API (`/response/`) | Implemented | `api/routers/response.py`, `api/services/response_jobs.py`, `api/services/response_actions.py`; route unit tests + end-to-end API test on PostgreSQL (fake LLM + fake embeddings); real Gemini via API `Not live-tested` |
-| Agent 4 approval UI (`web/`) | Implemented | `features/approvals/`: Generate replies from results, dashboard tiles, approval queue (Pending/Flagged/Approved/Rejected), detail drawer, approve / edit & re-check / reject / publish (Mock); Vitest + lint + typecheck + build pass; browser-checked once in fake mode; real Gemini via UI `Not live-tested` |
+| Agent 4 approval UI (`web/`) | Implemented | `features/approvals/`: Generate replies from results, dashboard tiles, approval queue (Pending/Flagged/Approved/Rejected), detail drawer, approve / edit & re-check / reject / regenerate (new version, history kept) / publish (Mock); Vitest + lint + typecheck + build pass; browser-checked once in fake mode; real Gemini via UI `Not live-tested` |
 
 ## Known Limitations
 

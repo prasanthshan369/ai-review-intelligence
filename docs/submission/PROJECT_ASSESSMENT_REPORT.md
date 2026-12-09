@@ -24,6 +24,10 @@ Both agents are built end to end: one upload page, background jobs, PostgreSQL s
 | `GET /review-intelligence/jobs/latest` (AI Review opens the latest completed job) | Implemented |
 | Agent 4: contextual replies, uniqueness engine (Qdrant + embeddings), guardrails + LLM judge, brand voice, bulk jobs, 11-column Excel | Implemented |
 | Human approval before publishing (only Approved replies publish; publish is always a manual action) | Implemented |
+| Regenerate a reply as a new version, with version history (migration 0004) | Implemented |
+| Protected re-runs: Approved, Published, Rejected and edited replies are never overwritten | Implemented |
+| Live upload progress (per-review counters for analysis and replies) | Implemented |
+| Brand Profile: brand dropdown, Brand Voice editor (dropdowns, chips, Strict/Balanced/Relaxed slider, auto-approve switch, static example reply) | Implemented |
 | Auto-approve clean positive replies | Implemented, **off by default** |
 | Publishing to Google Business Profile | **Mock** (`MockGBPPublisher`, no network call) |
 | Importing reviews from Google Business Profile | **Mock** (local JSON fixture) |
@@ -37,19 +41,16 @@ Both agents are built end to end: one upload page, background jobs, PostgreSQL s
 
 | Check | Result |
 |---|---|
-| `pytest -q` (offline: fake LLM, fake embeddings, Qdrant `:memory:`) | **786 passed**, 44 deselected |
-| `pytest -m db` (local PostgreSQL) | **28 passed, 2 failed, 1 error** (see below) |
+| `pytest -q` (offline: fake LLM, fake embeddings, Qdrant `:memory:`) | **798 passed**, 44 deselected |
+| `pytest -m db` (local PostgreSQL) | **31 passed** |
 | `ruff check .` | All checks passed |
-| `mypy core` / `mypy api` | No issues (82 / 28 source files) |
-| `web/`: `npm test` (Vitest) | **145 passed** in 31 files |
+| `mypy core` / `mypy api` | No issues (82 / 29 source files) |
+| `web/`: `npm test` (Vitest) | **168 passed** in 32 files |
+| `web/`: `npm run lint` / `typecheck` / `build` | Clean |
 
-**Open DB test failures (not yet fixed):**
+Earlier DB test failures were stale tests, now fixed: a migration test left the database at revision 0003 (later tests need 0004), one fixture missed the `collection_name` argument, and two expectations predated the protected re-run rule and the `reply` object in API responses. No application behaviour changed.
 
-1. `tests/integration/test_idempotent_uploads.py` (error): the test builds `ResponseVectorStore` without the now-required `collection_name` argument. The test fixture is out of date with the code.
-2. `tests/integration/test_api_response.py::test_full_workflow`: after a failed publish of `R202`, a re-run reports `skipped_published == ["R201", "R202"]` but the test expects only `["R201"]`. Either a failed publish is wrongly treated as published on re-run, or the test expectation is stale; not yet diagnosed.
-3. `tests/integration/test_api_response.py::test_zero_eligible_reviews_returns_graceful_noop`: the sample-data upload returned 503 "Gemini is not configured" in the test environment.
-
-Frontend `lint`, `typecheck` and `build`, and live tests (`pytest -m live`), were not re-run for this report.
+Live tests (`pytest -m live`, 13 tests) were not re-run for this report.
 
 ## 4. Live Gemini evidence (from 2026-12-08, `gemini-3.5-flash-lite`)
 

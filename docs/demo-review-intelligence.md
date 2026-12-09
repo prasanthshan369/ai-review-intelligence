@@ -98,6 +98,6 @@ Open `http://127.0.0.1:8000/docs` in the browser.
 ---
 
 ## Verification Note
-- Full offline backend check passes (`pytest -q`: `726 passed, 33 deselected`, covering Agent 3 + Agent 4 unit and fake-mode integration suites, including `tests/unit/test_run_agent3_excel.py` and `tests/unit/test_api_validation.py`).
+- Full offline backend check passes (`pytest -q`: `798 passed, 44 deselected`, covering Agent 3 + Agent 4 unit and fake-mode integration suites, including `tests/unit/test_run_agent3_excel.py` and `tests/unit/test_api_validation.py`).
 - Live Gemini tests (`13` `@pytest.mark.live` tests total across Agent 3 & Agent 4) and earlier CLI runs passed on `gemini-3.5-flash-lite` (incl. a 7-review end-to-end live run on 2026-12-08 captured in [COMPLIANCE_AUDIT.md](implementation/COMPLIANCE_AUDIT.md)); default `gemini-3.8-flash` hit instant `429` quota exhaustion on test keys and remains `Not live-tested`.
 - PostgreSQL DB + API integration (`20` `@pytest.mark.db` tests total, including `tests/integration/test_db_repositories.py` and `tests/integration/test_api_agent3.py` with fake LLM) passed on local PostgreSQL (not re-run in this docs pass); interactive live `uvicorn` + real Gemini browser walkthrough has not been executed here.

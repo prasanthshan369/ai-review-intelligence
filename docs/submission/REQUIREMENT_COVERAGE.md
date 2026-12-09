@@ -48,10 +48,10 @@ These points apply to the whole system. Wherever this document says "Gemini", it
 
 | Check | Result |
 |---|---|
-| `pytest -q` (offline: fake LLM, fake embeddings, Qdrant `:memory:`) | 751 passed, 34 deselected |
-| `pytest -m db` (local PostgreSQL) | 21 passed |
+| `pytest -q` (offline: fake LLM, fake embeddings, Qdrant `:memory:`) | 798 passed, 44 deselected |
+| `pytest -m db` (local PostgreSQL) | 31 passed |
 | `ruff check .`, `mypy core`, `mypy api` | clean |
-| `web/`: `npm test` / `lint` / `typecheck` / `build` | 129 tests in 30 files passed; lint, typecheck and build clean |
+| `web/`: `npm test` / `lint` / `typecheck` / `build` | 168 tests in 32 files passed; lint, typecheck and build clean |
 
 > Re-run on 2026-12-08 on the current `development` working tree, including the passcode/JWT and sample-data changes. Live Gemini tests (`pytest -m live`) were not re-run.
 
@@ -139,7 +139,7 @@ These points apply to the whole system. Wherever this document says "Gemini", it
 | FR12 | Human approval before publishing, especially for negative or sensitive reviews | **Completed** (see the access-control note) | Every reply starts as Pending unless the brand turns on `auto_approve_positive` (off by default). Negative, Mixed, Flagged and low-uniqueness replies always need approval. Reviewers can edit (guardrails re-run), approve or reject with a reason. Only Approved replies can be published. Approver identity is not recorded (shared demo passcode). | `GET /response/responses`, `PATCH`, `POST .../approve`, `POST .../reject` | `core/agents/response_generator/approval.py`, `core/guardrails/outcome.py`, `web/src/features/approvals/` | `test_response_approval.py::test_publish_requires_approved_and_unpublished`, `::test_edit_rechecks_guardrails_and_replaces_point`, `test_guardrail_outcome.py::test_flagged_requires_approval_even_for_positive`, `web/src/features/approvals/ResponseDrawer.test.tsx` |
 | FR13 | Integrate with GBP review reply where API permissions allow | **Simulated** | `MockGBPPublisher` behind a `Publisher` protocol: no network call and a fake reply id. A blank GBP Location ID fails, as the real API would. A real adapter needs GBP API access, which this project does not have. | `POST /response/responses/{id}/publish` | `core/publishing/mock_publisher.py`, `core/publishing/protocols.py` | `test_mock_publisher.py::test_success_returns_date_and_stable_reply_id`, `::test_missing_location_fails`, `web/src/features/approvals/PublishingHistory.test.tsx` |
 | FR14 | Maintain generation and publishing status | **Completed** | Generation status, guardrail status, approval status, publishing status, published date and error are stored in PostgreSQL and shown in Excel and the UI (approval queue and publishing history). Failed publishes can be retried. | `GET /response/responses`, `GET /response/jobs/{id}/results` | `api/db/response_repository.py`, `migrations/versions/0002_agent4_responses.py` | `test_response_approval.py::test_apply_publish_success_and_failure_then_retry`, `tests/integration/test_db_responses.py::test_workflow_updates_and_queue_filter` |
-| FR15 | Bulk response generation | **Completed** | Background job for a whole review-intelligence job. One embedding call per batch. Same brand runs in order (so in-batch uniqueness works), different brands run concurrently. Already-published reviews are skipped. | `POST /response/jobs` | `core/agents/response_generator/batch.py`, `api/services/response_jobs.py`, `api/services/response_actions.py` | `test_response_runner.py::test_same_brand_runs_sequentially_and_brands_run_concurrently` |
+| FR15 | Bulk response generation | **Completed** | Background job for a whole review-intelligence job. One embedding call per batch. Same brand runs in order (so in-batch uniqueness works), different brands run concurrently. Re-runs never overwrite Approved, Published, Rejected or edited replies; if nothing is left to generate the call returns 200 as a no-op. | `POST /response/jobs` | `core/agents/response_generator/batch.py`, `api/services/response_jobs.py`, `api/services/response_actions.py` | `test_response_runner.py::test_same_brand_runs_sequentially_and_brands_run_concurrently` |
 
 ### 4.2 Input and output Excel
 
@@ -211,7 +211,7 @@ Limitation: the rule layer is English-first with selected Tamil and Hindi patter
 | Excel formula-injection protection | **Completed** | `core/excel/writer.py`, `core/excel/response_writer.py` | `test_response_excel_writer.py::test_formula_like_reply_stays_text` |
 | Shared demo passcode → JWT (7-day default) on all routes except `/health` and `/auth/*` | **Completed** (demo access control only, see section 2) | `api/auth.py`, `api/routers/auth.py`, `web/src/features/auth/` | `test_auth.py::test_protected_routes_reject_missing_token_401`, `::test_expired_token_returns_401`, `web/src/features/auth/PasscodeGate.test.tsx` |
 | "Try with sample data": simulated AI, never calls Gemini | **Simulated** (by design) | `api/services/demo.py`, `web/src/features/upload/demoSample.ts` | `tests/unit/test_demo_sample.py::test_demo_marker_round_trip`, `tests/integration/test_api_response.py::test_sample_data_demo_flow_never_uses_live_models`, `web/src/features/upload/UploadForm.test.tsx` |
-| React dashboard: upload, results charts, review table with evidence drawer, brand settings (attributes & brand voice), approval queue, publishing history, in-browser Excel preview, light and dark themes | **Completed** | `web/src/` | 30 Vitest files, 129 tests (re-run 2026-12-08) |
+| React dashboard: upload, results charts, review table with evidence drawer, brand settings (attributes & brand voice), approval queue, publishing history, in-browser Excel preview, light and dark themes | **Completed** | `web/src/` | 32 Vitest files, 168 tests (re-run 2026-12-09) |
 
 ---
 

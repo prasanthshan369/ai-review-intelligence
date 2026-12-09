@@ -4,7 +4,7 @@ Date: 2026-12-08. Source: assessment PDF section 4 (Agent 4).
 
 > [!NOTE]
 > **Verification status**
-> - Offline unit/pipeline tests (`pytest -q`): `726 passed, 33 deselected` overall (`FakeStructuredLLM`, `FakeEmbedder`, Qdrant `:memory:`). Backend checks `mypy core api` (`103` files) and `ruff check .` pass cleanly; frontend `web/` passes `lint`, `typecheck`, `build`, and `npm test` (`26` files, `106` tests).
+> - Offline unit/pipeline tests (`pytest -q`): `798 passed, 44 deselected` overall (`FakeStructuredLLM`, `FakeEmbedder`, Qdrant `:memory:`); `pytest -m db`: `31 passed` (re-run 2026-12-09). Backend checks `mypy core api` (`111` files) and `ruff check .` pass cleanly; frontend `web/` passes `lint`, `typecheck`, `build`, and `npm test` (`32` files, `168` tests).
 > - DB + API integration tests (`20` `@pytest.mark.db` tests collected, incl. `test_api_response.py` & `test_db_responses.py`): passed on local PostgreSQL in prior steps (fake LLM + fake embeddings; not re-run in this docs pass).
 > - Live Gemini: passed on 2 sample reviews in Step 11 AND on 7 reviews end to end on 2026-12-08 using `gemini-3.5-flash-lite` + `gemini-embedding-2` (`data/output/response_live_lite.xlsx`: `total=7, succeeded=7, failed=0, flagged=1, approval_required=2, low_uniqueness=0`; see [COMPLIANCE_AUDIT.md](implementation/COMPLIANCE_AUDIT.md)). Larger 12-review live batches, default `gemini-3.8-flash` (blocked by instant `429`), and Qdrant server mode remain `Not live-tested`.
 > - GBP review import and GBP publishing: **Mock** only (no GBP API access).
