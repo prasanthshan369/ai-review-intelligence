@@ -74,6 +74,9 @@ flowchart LR
 | Agent 4 replies and human approval | [04-agent4-replies-approvals.png](docs/screenshots/04-agent4-replies-approvals.png) |
 | Brand voice settings | [05-brand-voice.png](docs/screenshots/05-brand-voice.png) |
 | Publish (**Mock**, no real Google call) | [06-mock-publish.png](docs/screenshots/06-mock-publish.png) |
+| Agent 4 replies Excel output | [07-agent4-excel-output.png](docs/screenshots/07-agent4-excel-output.png) |
+| Live upload progress (analysis, then replies) | [08-upload-live-progress.png](docs/screenshots/08-upload-live-progress.png) |
+| Approval queue with counts and uniqueness scores | [09-approval-queue.png](docs/screenshots/09-approval-queue.png) |
 
 See [docs/screenshots/README.md](docs/screenshots/README.md) for what each image shows.
 
