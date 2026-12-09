@@ -31,7 +31,7 @@ router → `enqueue_response_job` → (threadpool) `start_response_job`: source 
 `ResponseRuntime` (deps + Mock publisher + settings) is built once at startup (`app.state.response_runtime`) and closed on shutdown. Missing Gemini key or a locked local Qdrant folder disables only Agent 4 routes (503); Agent 3 keeps working.
 
 ## 4. Files
-`api/routers/response.py`, `api/services/responses.py`, `api/schemas.py` (`ResponseJobCreate`, `ResponseJobCreated`, `ResponseItem`, `ResponseJobResults`, `ResponseReject`, `ResponseEdit`), `api/dependencies.py` (`get_response_runtime`), `api/main.py` (runtime lifecycle, router), `api/db/job_repository.py` (`finish_job_with_counts`; `finish_job` delegates, Agent 3 behaviour unchanged).
+`api/routers/response.py`, `api/services/response_jobs.py`, `api/services/response_actions.py`, `api/schemas.py` (`ResponseJobCreate`, `ResponseJobCreated`, `ResponseItem`, `ResponseJobResults`, `ResponseReject`, `ResponseEdit`), `api/dependencies.py` (`get_response_runtime`), `api/main.py` (runtime lifecycle, router), `api/db/job_repository.py` (`finish_job_with_counts`; `finish_job` delegates, Agent 3 behaviour unchanged).
 
 ## 5. Tests
 - `tests/unit/test_response_routes.py` (21): 503 without runtime, 404/409/503 mapping for every action, 404/409/422 for job create, 202 body, 8 request-validation 422s, OpenAPI surface (and `/agent3` still hidden), startup runtime on/off.

@@ -38,6 +38,30 @@ flowchart LR
 4. **Aggregate & Persist Agent 3 Results (`core/aggregation/`)**: `run_agent3_batch` processes reviews with bounded concurrency (`REVIEW_INTELLIGENCE_CONCURRENCY`), isolates row failures (`RowStatus.Failed`), computes per-business `AttributeImportance` (`mention_count / successful_reviews_of_business`), recurring themes (`RECURRING_MIN_MENTIONS`), and PDF A.6 unmentioned attributes (`not_mentioned_by_review`). The UI polls `GET /review-intelligence/jobs/{job_id}` every 2s, displays `/results/:jobId`, and exports `review_intelligence_<job_id>.xlsx`.
 5. **Run Agent 4 Pipeline & Approval Workflow (`core/agents/response_generator/`)**: From `/results/:jobId` (**Generate replies** CTA -> `POST /response/jobs`) or CLI (`scripts/run_response_excel.py`), Agent 4 reuses Agent 3 analysis, builds `ResponseContext` (brand voice, advisory language hint, refund/sensitive review guardrails, Qdrant history), and runs a LangGraph loop (`context -> generate -> evaluate -> generate | finalize`) checking brand/store/batch uniqueness, generic phrases, English/Tamil/Hindi regex rules, Unicode script consistency (`Unexpected Script`), and the optional LLM judge. Kept replies store as `Pending` in Qdrant + PostgreSQL (`responses`, `jobs.type = "response"`), enter `/responses` for Approve / Edit & re-check / Reject / **Publish (Mock)**, and export `responses_<job_id>.xlsx` (`Review Responses` + `Review Notes`).
 
+### Agent 3 → Agent 4 → Human Approval (reviewer quick view)
+
+```mermaid
+flowchart LR
+  U["Upload reviews (.xlsx / JSON / Mock GBP)"] --> A3["Agent 3: sentiment + attributes + evidence"]
+  A3 --> R["/results/:jobId (charts, table, Excel)"]
+  R -->|Generate replies| A4["Agent 4: context → generate → uniqueness + guardrails → finalize"]
+  A4 --> P["Pending (needs human review)"]
+  A4 -->|routine positive + brand opted in| AA["Approved (auto)"]
+  P -->|Approve| AP["Approved"]
+  P -->|Reject| RJ["Rejected"]
+  P -->|Edit| P
+  P -->|Regenerate| V["New version (Pending); old version kept in history"]
+  RJ -->|Regenerate| V
+  AP -->|Publish| PUB["Published (Mock GBP)"]
+  AA -->|Publish| PUB
+```
+
+- Every reply is **Pending** for a human unless it is a routine positive reply that passed all guardrails **and** the brand turned on auto-approve. Flagged, negative and mixed replies always need a person.
+- **Edit** re-runs the uniqueness and guardrail checks on the edited text before it can be approved.
+- **Regenerate** (`POST /response/responses/{id}/regenerate`) is allowed only for the current, non-Approved, non-Published version. It creates a new version and marks the old one superseded (migration `0004_response_versioning`). `GET /response/responses/{id}/history` lists all versions, newest first.
+- **Publish** goes through `MockGBPPublisher` only (**Mock**); nothing is sent to Google.
+- Backend code: `api/services/response_jobs.py` (bulk Agent 4 jobs) and `api/services/response_actions.py` (approve, reject, edit, regenerate, publish, brand voice).
+
 ---
 
 ## Folder Structure & Key Components
@@ -263,7 +287,7 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 
 ### Backend Checks (Latest Observed Offline Suite)
 ```bash
-# 1. Offline suite (784 passed, 44 deselected: skips @pytest.mark.live and @pytest.mark.db via pyproject.toml)
+# 1. Offline suite (798 passed, 44 deselected: skips @pytest.mark.live and @pytest.mark.db via pyproject.toml)
 .venv/bin/pytest -q
 
 # 2. Static type checking & linting (110 source files clean)
@@ -283,7 +307,7 @@ cd web
 npm run lint       # Passed
 npm run typecheck  # Passed
 npm run build      # Passed (vite production build; >500 kB Recharts chunk warning expected)
-npm test           # Passed: 31 files, 145 tests
+npm test           # Passed: 32 files, 168 tests
 ```
 
 ## Troubleshooting
@@ -331,7 +355,7 @@ npm test           # Passed: 31 files, 145 tests
 | Agent 4 PostgreSQL (`responses`, `brand_voices`) | Implemented | Alembic `0002_agent4_responses.py`, `api/db/response_repository.py`; DB integration tests pass on local PostgreSQL |
 | GBP review import | Mock | `core/gbp/review_source.py` + `data/samples/mock_gbp_reviews.json`; no Google call; real adapter Pending |
 | GBP publishing | Mock | `core/publishing/mock_publisher.py`; nothing is posted to Google; blank GBP Location ID fails |
-| Agent 4 API (`/response/`) | Implemented | `api/routers/response.py`, `api/services/responses.py`; route unit tests + end-to-end API test on PostgreSQL (fake LLM + fake embeddings); real Gemini via API `Not live-tested` |
+| Agent 4 API (`/response/`) | Implemented | `api/routers/response.py`, `api/services/response_jobs.py`, `api/services/response_actions.py`; route unit tests + end-to-end API test on PostgreSQL (fake LLM + fake embeddings); real Gemini via API `Not live-tested` |
 | Agent 4 approval UI (`web/`) | Implemented | `features/approvals/`: Generate replies from results, dashboard tiles, approval queue (Pending/Flagged/Approved/Rejected), detail drawer, approve / edit & re-check / reject / publish (Mock); Vitest + lint + typecheck + build pass; browser-checked once in fake mode; real Gemini via UI `Not live-tested` |
 
 ## Known Limitations
@@ -345,6 +369,8 @@ npm test           # Passed: 31 files, 145 tests
 - **Confidence scores tend to be high**: Gemini frequently outputs high confidence values (`0.95–1.0` observed in prior sample output), so confidence should not be relied on without deterministic evidence validation.
 
 ## Documentation
+
+Start with the **[documentation index](docs/README.md)**: it says which document to read for each question.
 
 - **Development standards & Frontend guide**: [AGENTS.md](AGENTS.md) · [web/README.md](web/README.md)
 - **Implementation documentation (`docs/implementation/`)**:
