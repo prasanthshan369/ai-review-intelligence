@@ -9,7 +9,7 @@ import { CenteredLoader } from '@/shared/ui/CenteredLoader'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
-    'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:justify-start',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring',
     isActive
       ? 'bg-brand text-brand-foreground'
@@ -38,7 +38,7 @@ export function AppLayout() {
           </Link>
           <nav
             aria-label="Main navigation"
-            className="order-last flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1"
+            className="order-last grid w-full min-w-0 grid-cols-2 gap-1.5 sm:order-none sm:flex sm:w-auto sm:flex-1 sm:flex-nowrap sm:gap-1"
           >
             {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} className={navLinkClass}>

@@ -87,8 +87,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
                   innerRadius="62%"
                   outerRadius="88%"
                   paddingAngle={chartSlices.length > 1 ? 2 : 0}
-                  stroke={colors.border}
-                  strokeWidth={1}
+                  stroke="none"
                 />
                 <Tooltip content={<SentimentTooltip />} />
               </PieChart>
@@ -101,7 +100,7 @@ export function SentimentDonut({ results }: SentimentDonutProps) {
             </div>
           </div>
 
-          <ul className="grid grid-cols-2 gap-2.5" aria-label="Sentiment breakdown">
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" aria-label="Sentiment breakdown">
             {slices.map((item) => (
               <li
                 key={item.name}
