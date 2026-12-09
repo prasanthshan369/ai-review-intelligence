@@ -15,6 +15,8 @@ vi.mock('@/shared/api/responses', () => ({
   rejectResponse: vi.fn(),
   editResponse: vi.fn(),
   publishResponse: vi.fn(),
+  regenerateResponse: vi.fn(),
+  getResponseHistory: vi.fn(),
   downloadResponseExcel: vi.fn(),
 }))
 
@@ -72,6 +74,73 @@ describe('ResponseDrawer', () => {
     expect(d.getByText('0.90')).toBeInTheDocument()
     expect(d.getByText('Publishing (Mock GBP)')).toBeInTheDocument()
     expect(d.getByRole('button', { name: /Publish \(Mock\)/ })).toBeDisabled()
+  })
+
+  it('confirms and regenerates a Rejected response into v2 and loads version history', async () => {
+    const rejected = makeResponse({
+      id: 'sg2-v1',
+      review_id: 'SG2',
+      approval_status: 'Rejected',
+      rejection_reason: 'Too generic',
+      version: 1,
+      is_current: true,
+    })
+    const v2 = makeResponse({
+      id: 'sg2-v2',
+      review_id: 'SG2',
+      approval_status: 'Pending',
+      version: 2,
+      is_current: true,
+      reply: {
+        generated_response: 'Fresh personalised reply v2',
+        response_language: 'English',
+        contextual_relevance: 0.95,
+        approval_required: false,
+      },
+    })
+    let resolveRegen!: (value: ResponseItem) => void
+    vi.mocked(responsesApi.regenerateResponse).mockImplementation(
+      () =>
+        new Promise<ResponseItem>((resolve) => {
+          resolveRegen = resolve
+        }),
+    )
+    vi.mocked(responsesApi.getResponseHistory).mockResolvedValue([
+      v2,
+      { ...rejected, is_current: false },
+    ])
+
+    const { user, dialog } = await openDrawer([rejected], 'SG2')
+    const d = within(dialog)
+
+    await user.click(d.getByRole('button', { name: 'Regenerate' }))
+    expect(d.getByText(/preserved in version history/i)).toBeInTheDocument()
+    await user.click(d.getByRole('button', { name: 'Confirm regenerate' }))
+
+    expect(d.getByRole('button', { name: 'Regenerating…' })).toBeDisabled()
+    resolveRegen(v2)
+
+    await waitFor(() => expect(responsesApi.regenerateResponse).toHaveBeenCalledWith('sg2-v1'))
+    expect(await d.findByText('Fresh personalised reply v2')).toBeInTheDocument()
+    expect(d.getByText('v2')).toBeInTheDocument()
+
+    await user.click(d.getByRole('button', { name: 'History' }))
+    const historyList = await d.findByRole('list', { name: 'Response version history' })
+    expect(within(historyList).getByText('Current')).toBeInTheDocument()
+    expect(within(historyList).getByText('Historical')).toBeInTheDocument()
+    expect(within(historyList).getByText(/Too generic/)).toBeInTheDocument()
+  })
+
+  it('disables Regenerate for Approved and Published responses', async () => {
+    const published = makeResponse({
+      id: 'sg1-v1',
+      review_id: 'SG1',
+      approval_status: 'Approved',
+      publishing_status: 'Published',
+      published_at: '2026-12-09T10:00:00Z',
+    })
+    const { dialog } = await openDrawer([published], 'SG1')
+    expect(within(dialog).getByRole('button', { name: 'Regenerate' })).toBeDisabled()
   })
 
   it('approves, keeps drawer open, and promotes Publish (Mock) to primary action', async () => {
@@ -236,6 +305,19 @@ describe('ResponseDrawer', () => {
     const { dialog } = await openDrawer([failed], 'R209')
     expect(within(dialog).getAllByText(/Agent 3 analysis failed/).length).toBeGreaterThan(0)
     expect(within(dialog).queryByRole('button', { name: /Approve$/ })).toBeNull()
+  })
+
+  it('renders a dark semi-transparent backdrop behind the drawer and closes on backdrop click', async () => {
+    const { user, dialog } = await openDrawer([FLAGGED], 'B101')
+    const container = dialog.parentElement
+    expect(container).not.toBeNull()
+    const backdrop = container!.querySelector('[aria-hidden="true"]') as HTMLElement | null
+    expect(backdrop).not.toBeNull()
+    expect(backdrop!.className).toContain('bg-black/55')
+    expect(backdrop!.className).not.toContain('bg-bg/')
+    expect(dialog.className).toContain('z-10')
+    await user.click(backdrop!)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

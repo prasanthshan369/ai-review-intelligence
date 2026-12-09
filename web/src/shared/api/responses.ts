@@ -92,6 +92,20 @@ export function publishResponse(responseId: string): Promise<ResponseItem> {
   })
 }
 
+export function regenerateResponse(responseId: string): Promise<ResponseItem> {
+  return request(async () => {
+    const { data } = await apiClient.post<ResponseItem>(responsePath(responseId, '/regenerate'))
+    return data
+  })
+}
+
+export function getResponseHistory(responseId: string): Promise<ResponseItem[]> {
+  return request(async () => {
+    const { data } = await apiClient.get<ResponseItem[]>(responsePath(responseId, '/history'))
+    return data
+  })
+}
+
 export function downloadResponseExcel(jobId: string): Promise<DownloadedExcel> {
   return request(async () => {
     const response = await apiClient.get<Blob>(

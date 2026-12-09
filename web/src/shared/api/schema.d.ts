@@ -396,6 +396,46 @@ export interface paths {
         patch: operations["edit_response_responses__response_id__patch"];
         trace?: never;
     };
+    "/response/responses/{response_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Item History
+         * @description All versions for the same review, newest version first.
+         */
+        get: operations["get_item_history_response_responses__response_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/responses/{response_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate
+         * @description Explicitly regenerate a non-Approved, non-Published current response.
+         */
+        post: operations["regenerate_response_responses__response_id__regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/response/responses/{response_id}/approve": {
         parameters: {
             query?: never;
@@ -913,6 +953,8 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+            /** Input Filename */
+            input_filename?: string | null;
             /**
              * Is Demo
              * @default false
@@ -1016,6 +1058,24 @@ export interface components {
              */
             id: string;
             review: components["schemas"]["ReviewContext"];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+            /**
+             * Is Current
+             * @default true
+             */
+            is_current: boolean;
+            /** Superseded At */
+            superseded_at?: string | null;
+            /** Superseded By Id */
+            superseded_by_id?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Job Disposition */
+            job_disposition?: string | null;
         };
         /**
          * ResponseJobCreate
@@ -2130,6 +2190,110 @@ export interface operations {
                 "application/json": components["schemas"]["ResponseEdit"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_item_history_response_responses__response_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseItem"][];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    regenerate_response_responses__response_id__regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

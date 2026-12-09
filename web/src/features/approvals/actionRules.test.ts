@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedActions } from '@/features/approvals/actionRules'
+import { allowedActions, canRegenerate } from '@/features/approvals/actionRules'
 import { makeResponse } from '@/test/responseFixtures'
 
 describe('allowedActions', () => {
@@ -26,5 +26,24 @@ describe('allowedActions', () => {
     ).toEqual(none)
     expect(allowedActions(makeResponse({ approval_status: 'Rejected' }))).toEqual(none)
     expect(allowedActions(makeResponse({ status: 'Failed', reply: null }))).toEqual(none)
+  })
+})
+
+describe('canRegenerate', () => {
+  it('allows current Rejected, edited Pending, unedited Pending, and Failed responses', () => {
+    expect(canRegenerate(makeResponse({ approval_status: 'Rejected' }))).toBe(true)
+    expect(canRegenerate(makeResponse({ approval_status: 'Pending', edited: true }))).toBe(true)
+    expect(canRegenerate(makeResponse({ approval_status: 'Pending', edited: false }))).toBe(true)
+    expect(canRegenerate(makeResponse({ status: 'Failed', reply: null }))).toBe(true)
+  })
+
+  it('disables regeneration for Approved, Published, and historical versions', () => {
+    expect(canRegenerate(makeResponse({ approval_status: 'Approved' }))).toBe(false)
+    expect(
+      canRegenerate(makeResponse({ approval_status: 'Approved', publishing_status: 'Published' })),
+    ).toBe(false)
+    expect(canRegenerate(makeResponse({ approval_status: 'Rejected', is_current: false }))).toBe(
+      false,
+    )
   })
 })

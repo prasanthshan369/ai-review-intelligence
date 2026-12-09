@@ -9,6 +9,7 @@ export const responseKeys = {
   job: (id: string) => ['response', 'job', id] as const,
   upload: (id: string) => ['response', 'upload', id] as const,
   list: (jobId: string | null) => ['response', 'list', jobId ?? 'all'] as const,
+  history: (id: string) => ['response', 'history', id] as const,
 }
 
 export const brandKeys = {

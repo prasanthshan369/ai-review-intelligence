@@ -50,5 +50,7 @@ export function makeResponse(overrides: Partial<ResponseItem> = {}): ResponseIte
       review_date: null,
     },
     ...overrides,
+    version: overrides.version ?? 1,
+    is_current: overrides.is_current ?? true,
   }
 }

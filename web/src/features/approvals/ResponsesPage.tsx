@@ -298,7 +298,13 @@ export function ResponsesPage() {
         </>
       )}
 
-      {selected ? <ResponseDrawer item={selected} onClose={handleClose} /> : null}
+      {selected ? (
+        <ResponseDrawer
+          item={selected}
+          onClose={handleClose}
+          onItemReplaced={(updated) => setSelectedId(updated.id)}
+        />
+      ) : null}
 
       <ExcelPreviewModal
         open={previewOpen}
