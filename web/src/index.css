@@ -185,6 +185,26 @@
   border-color: color-mix(in srgb, var(--surface-text) 28%, transparent);
 }
 
+/* Native dropdown lists follow the theme: options use the field fill and surface text instead
+   of the browser's default white popup, and a token-coloured chevron replaces the OS arrow. */
+.bg-surface select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--surface-text-muted) 50%),
+    linear-gradient(135deg, var(--surface-text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.05rem) 50%,
+    calc(100% - 0.75rem) 50%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.bg-surface select option {
+  background-color: var(--surface);
+  color: var(--surface-text);
+}
+
 /* Table header rows read as labels: slightly smaller, spaced capitals, muted. */
 .bg-surface thead th {
   font-size: 0.75rem;

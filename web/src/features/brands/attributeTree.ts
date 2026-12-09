@@ -41,6 +41,15 @@ export function extractCategories(items: readonly BrandAttributeItem[]): string[
   return categories
 }
 
+/**
+ * The brand's own category, inferred from its custom attributes. Returns null when the brand
+ * has no custom attributes or spans several categories, so the user must pick one.
+ */
+export function inferBrandCategory(items: readonly BrandAttributeItem[]): string | null {
+  const customCategories = extractCategories(items.filter((item) => item.is_custom))
+  return customCategories.length === 1 ? customCategories[0] : null
+}
+
 function orderCategoryNodes(items: readonly BrandAttributeItem[]): AttributeTreeNode[] {
   const byId = new Set(items.map((item) => item.attribute_id))
   const childrenByParent = new Map<string, BrandAttributeItem[]>()

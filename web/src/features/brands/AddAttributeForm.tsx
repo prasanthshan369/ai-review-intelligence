@@ -139,7 +139,7 @@ export function AddAttributeForm({
             placeholder="e.g. Valet Parking"
             value={name}
             onChange={(event) => handleNameChange(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
           />
         </div>
 
@@ -155,7 +155,7 @@ export function AddAttributeForm({
             placeholder="e.g. valet_parking"
             value={attributeId}
             onChange={(event) => handleAttributeIdChange(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
           />
           <p className="mt-1 text-xs text-muted">
             Lowercase letters, numbers, and underscores only (<code className="font-mono">a-z0-9_</code>).
@@ -178,7 +178,7 @@ export function AddAttributeForm({
               clearFeedback()
               setCategory(event.target.value)
             }}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
           />
           <datalist id="brand-category-options">
             {categories.map((cat) => (
@@ -199,7 +199,7 @@ export function AddAttributeForm({
               clearFeedback()
               setParentId(event.target.value)
             }}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
           >
             <option value="">No parent (top-level)</option>
             {parentOptions.map((opt) => (
