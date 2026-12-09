@@ -458,3 +458,27 @@ def test_create_job_route_delegates_to_enqueue_agent3_job_once(
     }
     assert calls == [(1, "api_json", "R1")]
 
+
+def test_job_status_response_includes_input_filename() -> None:
+    from datetime import UTC, datetime
+
+    from api.db.models import Job
+    from api.schemas import JobStatusResponse
+
+    job = Job(
+        id=uuid.uuid4(),
+        type="agent3",
+        status="completed",
+        total=9,
+        succeeded=8,
+        failed=1,
+        input_filename="demo-sample:sample.xlsx",
+        error=None,
+        created_at=datetime(2026, 12, 9, 10, 0, tzinfo=UTC),
+        finished_at=datetime(2026, 12, 9, 10, 1, tzinfo=UTC),
+    )
+    dto = JobStatusResponse.from_job(job)
+    assert dto.input_filename == "demo-sample:sample.xlsx"
+    assert dto.is_demo is True
+
+

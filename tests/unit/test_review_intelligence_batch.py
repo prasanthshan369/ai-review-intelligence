@@ -279,3 +279,32 @@ def test_unexpected_runtime_error_message_with_review_text_never_in_caplog(
     assert secret_review not in caplog.text
     assert all(secret_review not in rec.getMessage() for rec in caplog.records)
 
+
+def test_run_agent3_batch_invokes_on_review_complete_per_review() -> None:
+    reviews = [
+        _make_review("R1", review_text="Staff were polite."),
+        _make_review("R2", review_text="FAIL_THIS_REVIEW Staff were polite."),
+    ]
+
+    def handle(prompt: str, model: type[BaseModel]) -> BaseModel:
+        if "FAIL_THIS_REVIEW" in prompt:
+            raise LLMRateLimitError("rate limited")
+        return _make_analysis() if model is ReviewAnalysis else _make_attrs()
+
+    fake_llm = _BatchFakeLLM(handle)
+    graph = build_review_intelligence_graph(fake_llm, max_corrections=1)
+    seen: list[tuple[str, RowStatus]] = []
+
+    async def _on_done(item: Any) -> None:
+        await asyncio.sleep(0)
+        seen.append((item.review_id, item.status))
+
+    batch = asyncio.run(
+        run_agent3_batch(reviews, AttributeCatalog(), graph, on_review_complete=_on_done)
+    )
+
+    assert batch.total == 2
+    assert len(seen) == 2
+    assert dict(seen) == {"R1": RowStatus.Success, "R2": RowStatus.Failed}
+
+

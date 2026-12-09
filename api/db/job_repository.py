@@ -46,6 +46,34 @@ def mark_job_running(session: Session, job_id: uuid.UUID) -> Job:
     return job
 
 
+def set_job_succeeded(session: Session, job_id: uuid.UUID, succeeded: int) -> None:
+    """Initialize succeeded count on a job (e.g., reused reviews before processing)."""
+    session.query(Job).filter(Job.id == job_id).update(
+        {Job.succeeded: succeeded}, synchronize_session=False
+    )
+    session.flush()
+
+
+def increment_job_counts(
+    session: Session,
+    job_id: uuid.UUID,
+    *,
+    succeeded_delta: int = 0,
+    failed_delta: int = 0,
+) -> None:
+    """Atomically increment job progress counters without overwriting concurrent updates."""
+    if succeeded_delta == 0 and failed_delta == 0:
+        return
+    session.query(Job).filter(Job.id == job_id).update(
+        {
+            Job.succeeded: Job.succeeded + succeeded_delta,
+            Job.failed: Job.failed + failed_delta,
+        },
+        synchronize_session=False,
+    )
+    session.flush()
+
+
 def finish_job(
     session: Session,
     job_id: uuid.UUID,

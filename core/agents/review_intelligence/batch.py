@@ -1,6 +1,7 @@
 import asyncio
+import inspect
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 
 from core.agents.review_intelligence.graph import ReviewIntelligenceGraph
@@ -26,6 +27,7 @@ async def run_agent3_batch(
     concurrency: int = 2,
     recurring_min_mentions: int = 2,
     now: Callable[[], datetime] = _utc_now,
+    on_review_complete: Callable[[Agent3Output], Awaitable[None] | None] | None = None,
 ) -> BatchAnalysisResponse:
     """Run Agent 3 across a batch of reviews with bounded concurrency and aggregation."""
     if concurrency < 1:
@@ -56,7 +58,7 @@ async def run_agent3_batch(
     async def _process_one(review: ReviewInput) -> Agent3Output:
         async with semaphore:
             try:
-                return await run_agent3(review, catalog, graph, now=now)
+                result = await run_agent3(review, catalog, graph, now=now)
             except Exception as exc:
                 # One bad row must not kill a bulk job, so record it as Failed and
                 # log only review_id and error_type (no exc_info) to avoid leaking review text.
@@ -65,7 +67,7 @@ async def run_agent3_batch(
                     review.review_id,
                     type(exc).__name__,
                 )
-                return Agent3Output(
+                result = Agent3Output(
                     review_id=review.review_id,
                     status=RowStatus.Failed,
                     analysis=None,
@@ -75,6 +77,11 @@ async def run_agent3_batch(
                     processing_date=now(),
                     error=f"Unexpected error: {type(exc).__name__}",
                 )
+            if on_review_complete is not None:
+                maybe_awaitable = on_review_complete(result)
+                if inspect.isawaitable(maybe_awaitable):
+                    await maybe_awaitable
+            return result
 
     results = list(await asyncio.gather(*(_process_one(review) for review in reviews)))
     attribute_importance = compute_attribute_importance(reviews, results)

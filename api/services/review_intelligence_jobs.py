@@ -18,7 +18,9 @@ from api.db.job_repository import (
     create_job,
     fail_job,
     finish_job_with_counts,
+    increment_job_counts,
     mark_job_running,
+    set_job_succeeded,
 )
 from api.db.models import Job, JobStatus
 from api.db.review_repository import (
@@ -33,7 +35,7 @@ from core.aggregation import not_mentioned_by_review
 from core.attributes import AttributeCatalog
 from core.config import Settings
 from core.excel import write_agent3_excel
-from core.schemas import BatchAnalysisResponse, ReviewInput
+from core.schemas import Agent3Output, BatchAnalysisResponse, ReviewInput, RowStatus
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +168,8 @@ def _mark_running_and_load_catalog(
                 if dispositions.get(r.review_id) in {"new", "updated"}
             ]
             reused_count = sum(1 for d in dispositions.values() if d == "reused")
+            if reused_count > 0:
+                set_job_succeeded(session, job_id, reused_count)
         else:
             to_process = list(reviews)
             reused_count = 0
@@ -188,6 +192,21 @@ def _save_and_finish(
             total=batch.total + reused_count,
             succeeded=batch.succeeded + reused_count,
             failed=batch.failed,
+        )
+
+
+def _increment_progress(
+    session_factory: SessionFactory,
+    job_id: uuid.UUID,
+    item: Agent3Output,
+) -> None:
+    is_success = item.status == RowStatus.Success
+    with session_scope(session_factory) as session:
+        increment_job_counts(
+            session,
+            job_id,
+            succeeded_delta=1 if is_success else 0,
+            failed_delta=0 if is_success else 1,
         )
 
 
@@ -221,12 +240,23 @@ async def run_job(
         if already_completed or catalog is None:
             logger.info("Agent 3 job reused existing results job_id=%s", job_id)
             return
+        async def _on_review_complete(item: Agent3Output) -> None:
+            try:
+                await run_in_threadpool(_increment_progress, session_factory, job_id, item)
+            except Exception as progress_exc:
+                logger.warning(
+                    "Failed to record Agent 3 progress job_id=%s error_type=%s",
+                    job_id,
+                    type(progress_exc).__name__,
+                )
+
         batch = await run_agent3_batch(
             to_process,
             catalog,
             graph,
             concurrency=settings.review_intelligence_concurrency,
             recurring_min_mentions=settings.recurring_min_mentions,
+            on_review_complete=_on_review_complete,
         )
         await run_in_threadpool(
             _save_and_finish,

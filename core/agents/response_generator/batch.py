@@ -1,6 +1,7 @@
 import asyncio
+import inspect
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 
 from core.agents.response_generator.dependencies import ResponseDependencies
@@ -52,6 +53,7 @@ async def run_response_batch(
     settings: Settings,
     now: Callable[[], datetime] = _utc_now,
     graph: ResponseGraph | None = None,
+    on_response_complete: Callable[[ResponseOutput], Awaitable[None] | None] | None = None,
 ) -> ResponseBatchResult:
     """Generate replies for a batch: one review embedding call, same-brand reviews in order,
     different brands concurrently (RESPONSE_CONCURRENCY). Results keep input order."""
@@ -83,7 +85,7 @@ async def run_response_batch(
     async def _process_one(index: int) -> ResponseOutput:
         request = requests[index]
         try:
-            return await run_response(
+            result = await run_response(
                 request,
                 graph,
                 review_vector=vectors[index],
@@ -98,9 +100,14 @@ async def run_response_batch(
                 request.review.review_id,
                 type(exc).__name__,
             )
-            return failed_output(
+            result = failed_output(
                 request, f"Unexpected error: {type(exc).__name__}", processing_date=now()
             )
+        if on_response_complete is not None:
+            maybe_awaitable = on_response_complete(result)
+            if inspect.isawaitable(maybe_awaitable):
+                await maybe_awaitable
+        return result
 
     async def _process_brand(indexes: list[int]) -> None:
         # Same-brand reviews run one by one: BatchMemory is not concurrency-safe, and each
