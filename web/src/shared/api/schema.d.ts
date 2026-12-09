@@ -87,6 +87,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review-intelligence/jobs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Job
+         * @description Return the most recent completed Agent 3 job (404 when none exists).
+         */
+        get: operations["get_latest_job_review_intelligence_jobs_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review-intelligence/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -184,9 +204,90 @@ export interface paths {
          * Create Response Job
          * @description Generate replies for a completed review-intelligence job, reusing its stored analysis.
          *
-         *     Reviews whose reply is already Published are skipped.
+         *     Reviews whose reply is already Approved, Published, or reused with an existing successful
+         *     reply are skipped. If no reviews remain, returns 200 OK as a graceful no-op.
          */
         post: operations["create_response_job_response_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Template
+         * @description Download the sample raw-review Excel template for Agent 4 uploads.
+         */
+        get: operations["download_template_response_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Response Workbook
+         * @description Upload a `.xlsx` file, detect Agent 3 export vs raw reviews, and validate rows.
+         */
+        post: operations["upload_response_workbook_response_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/uploads/{upload_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Uploaded Response Job
+         * @description Start Case A (`view` or `replies`) or Case B (Agent 3 only, or Agent 3 -> Agent 4).
+         */
+        post: operations["start_uploaded_response_job_response_uploads__upload_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/response/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload Status
+         * @description Poll orchestration status (and `response_job_id` once ready) for an uploaded workbook.
+         */
+        get: operations["get_upload_status_response_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -599,6 +700,14 @@ export interface components {
              */
             demo: boolean;
         };
+        /** Body_upload_response_workbook_response_uploads_post */
+        Body_upload_response_workbook_response_uploads_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /**
          * BrandAttributeItem
          * @description Attribute definition annotated with whether it is custom to the queried brand.
@@ -742,6 +851,7 @@ export interface components {
             accepted: number;
             /** Row Errors */
             row_errors?: components["schemas"]["RowError"][];
+            summary?: components["schemas"]["UploadSummary"] | null;
         };
         /**
          * JobResultsResponse
@@ -920,18 +1030,17 @@ export interface components {
         };
         /**
          * ResponseJobCreated
-         * @description Accepted Agent 4 job; reviews whose reply is already Published are skipped.
+         * @description Accepted Agent 4 job, or a no-op when all reviews already have protected/reusable replies.
          */
         ResponseJobCreated: {
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
+            /** Job Id */
+            job_id?: string | null;
             /** Accepted */
             accepted: number;
             /** Skipped Published */
             skipped_published?: string[];
+            /** Message */
+            message?: string | null;
         };
         /**
          * ResponseJobResults
@@ -962,6 +1071,104 @@ export interface components {
         ResponseReject: {
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * ResponseUploadCreated
+         * @description Result of uploading and inspecting an Excel workbook for Agent 4.
+         */
+        ResponseUploadCreated: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Detected Kind
+             * @enum {string}
+             */
+            detected_kind: "agent3_export" | "raw_reviews";
+            /** Format Version */
+            format_version?: string | null;
+            /** Review Count */
+            review_count: number;
+            /** Valid Count */
+            valid_count: number;
+            /** Row Errors */
+            row_errors?: components["schemas"]["RowError"][];
+            /** Warnings */
+            warnings?: string[];
+            summary?: components["schemas"]["UploadSummary"] | null;
+        };
+        /**
+         * ResponseUploadStartRequest
+         * @description Options when starting a validated upload: Case A mode or Case B auto-chaining.
+         */
+        ResponseUploadStartRequest: {
+            /**
+             * Mode
+             * @default replies
+             * @enum {string}
+             */
+            mode: "view" | "replies";
+            /**
+             * Auto Generate Replies
+             * @default false
+             */
+            auto_generate_replies: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+        };
+        /**
+         * ResponseUploadStartResponse
+         * @description Accepted job reference(s) after starting a validated Agent 4 upload.
+         */
+        ResponseUploadStartResponse: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Detected Kind
+             * @enum {string}
+             */
+            detected_kind: "agent3_export" | "raw_reviews";
+            /** Review Intelligence Job Id */
+            review_intelligence_job_id?: string | null;
+            /** Response Job Id */
+            response_job_id?: string | null;
+        };
+        /**
+         * ResponseUploadStatusResponse
+         * @description Live orchestration status for a two-step Agent 4 upload.
+         */
+        ResponseUploadStatusResponse: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Detected Kind
+             * @enum {string}
+             */
+            detected_kind: "agent3_export" | "raw_reviews";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "analyzing" | "generating" | "completed" | "failed";
+            /** Review Intelligence Job Id */
+            review_intelligence_job_id?: string | null;
+            /** Response Job Id */
+            response_job_id?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Warnings */
+            warnings?: string[];
         };
         /**
          * ReviewAnalysis
@@ -1090,6 +1297,24 @@ export interface components {
             threshold: number;
             /** Most Similar Response Id */
             most_similar_response_id?: string | null;
+        };
+        /**
+         * UploadSummary
+         * @description Deduplication and processing breakdown for an uploaded review batch.
+         */
+        UploadSummary: {
+            /** Total Reviews */
+            total_reviews: number;
+            /** New Reviews */
+            new_reviews: number;
+            /** Already Processed */
+            already_processed: number;
+            /** Updated Reviews */
+            updated_reviews: number;
+            /** Failed Reviews */
+            failed_reviews: number;
+            /** Reviews Sent To Gemini */
+            reviews_sent_to_gemini: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1228,6 +1453,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latest_job_review_intelligence_jobs_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
                 };
             };
         };
@@ -1406,6 +1651,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No new replies required; all reviews already have replies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseJobCreated"];
+                };
+            };
             /** @description Successful Response */
             202: {
                 headers: {
@@ -1429,12 +1683,187 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No reviews left to respond to */
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_template_response_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+        };
+    };
+    upload_response_workbook_response_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_response_workbook_response_uploads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseUploadCreated"];
+                };
+            };
+            /** @description Excel file exceeds 5 MB limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only .xlsx files are supported */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid workbook format or missing required columns */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    start_uploaded_response_job_response_uploads__upload_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResponseUploadStartRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseUploadStartResponse"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Agent 4, Qdrant or the embedding service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_upload_status_response_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseUploadStatusResponse"];
+                };
+            };
+            /** @description Job, response or brand voice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not finished, or action not allowed in the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Agent 4, Qdrant or the embedding service is unavailable */
             503: {

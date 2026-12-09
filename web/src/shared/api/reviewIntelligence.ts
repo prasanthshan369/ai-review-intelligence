@@ -67,6 +67,14 @@ export function createExcelJob(
   })
 }
 
+/** Most recent completed Agent 3 job; rejects with a 404 `ApiError` when none exists. */
+export function getLatestCompletedJob(): Promise<JobStatusResponse> {
+  return request(async () => {
+    const { data } = await apiClient.get<JobStatusResponse>('/review-intelligence/jobs/latest')
+    return data
+  })
+}
+
 export function getJob(jobId: string): Promise<JobStatusResponse> {
   return request(async () => {
     const { data } = await apiClient.get<JobStatusResponse>(

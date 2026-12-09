@@ -21,7 +21,11 @@ export function GenerateRepliesButton({
   const mutation = useMutation({
     mutationFn: () => createResponseJob(reviewIntelligenceJobId),
     onSuccess: (created) => {
-      void navigate(`/responses?job=${encodeURIComponent(created.job_id)}`)
+      if (created.job_id && created.accepted > 0) {
+        void navigate(`/responses?job=${encodeURIComponent(created.job_id)}`)
+        return
+      }
+      void navigate('/responses?alreadyResponded=1')
     },
   })
 

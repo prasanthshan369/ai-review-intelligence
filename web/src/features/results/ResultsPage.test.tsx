@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
+import { getLastAnalysisJobId, setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
 import { ResultsPage } from '@/features/results/ResultsPage'
 import * as reviewIntelligenceApi from '@/shared/api/reviewIntelligence'
 import type { JobResultsResponse, JobStatusResponse } from '@/shared/api/types'
@@ -156,5 +156,39 @@ describe('ResultsPage', () => {
     })
     await screen.findByText('Total reviews')
     expect(screen.queryByText(/Demo data: simulated AI/)).toBeNull()
+  })
+
+  it('handles expired or unavailable job IDs gracefully and clears stale localStorage', async () => {
+    setLastAnalysisJobId('job-expired')
+    vi.mocked(reviewIntelligenceApi.getJob).mockRejectedValue({
+      status: 404,
+      message: 'Job not found',
+    })
+
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-expired'],
+    })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Analysis job unavailable or expired' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Upload & Analyse/i })).toHaveAttribute('href', '/')
+    expect(getLastAnalysisJobId()).toBeNull()
+  })
+
+  it('does not persist an unavailable job ID into localStorage', async () => {
+    vi.mocked(reviewIntelligenceApi.getJob).mockRejectedValue({
+      status: 404,
+      message: 'Job not found',
+    })
+
+    renderWithProviders(<ResultsPage />, {
+      routePath: '/results/:jobId',
+      initialEntries: ['/results/job-missing'],
+    })
+
+    await screen.findByRole('heading', { name: 'Analysis job unavailable or expired' })
+    expect(getLastAnalysisJobId()).toBeNull()
   })
 })

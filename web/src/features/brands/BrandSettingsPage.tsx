@@ -5,37 +5,16 @@ import { AttributeList } from '@/features/brands/AttributeList'
 import { extractCategories } from '@/features/brands/attributeTree'
 import { BrandVoiceForm } from '@/features/brands/BrandVoiceForm'
 import { useBrandAttributes } from '@/features/brands/useBrandAttributes'
-import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 
-const BRAND_STORAGE_KEY = 'brand_settings_last_brand'
-
-function readSavedBrand(): string {
-  try {
-    return localStorage.getItem(BRAND_STORAGE_KEY)?.trim() ?? ''
-  } catch {
-    return ''
-  }
-}
-
 export function BrandSettingsPage() {
-  const [brandInput, setBrandInput] = useState<string>(readSavedBrand)
-  const [debouncedBrand, setDebouncedBrand] = useState<string>(() => readSavedBrand())
+  const [brandInput, setBrandInput] = useState('')
+  const [debouncedBrand, setDebouncedBrand] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('')
   const [section, setSection] = useState<'attributes' | 'voice'>('attributes')
 
   useEffect(() => {
     const trimmed = brandInput.trim()
-    try {
-      if (trimmed) {
-        localStorage.setItem(BRAND_STORAGE_KEY, trimmed)
-      } else {
-        localStorage.removeItem(BRAND_STORAGE_KEY)
-      }
-    } catch {
-      // Ignore storage errors in restricted browser contexts.
-    }
-
     if (!trimmed) {
       return
     }
@@ -73,25 +52,41 @@ export function BrandSettingsPage() {
             </span>
           </p>
         </div>
-        <div role="tablist" aria-label="Brand settings sections" className="flex items-center gap-2">
-          <Button
+        <div
+          role="tablist"
+          aria-label="Brand settings sections"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border p-1"
+        >
+          <button
+            type="button"
             role="tab"
-            size="sm"
-            variant={section === 'attributes' ? 'primary' : 'secondary'}
             aria-selected={section === 'attributes'}
             onClick={() => setSection('attributes')}
+            className={[
+              'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+              section === 'attributes'
+                ? 'bg-brand text-brand-foreground hover:bg-brand-hover'
+                : 'bg-transparent text-muted hover:bg-brand/10 hover:text-text',
+            ].join(' ')}
           >
             Sentiment &amp; Attributes
-          </Button>
-          <Button
+          </button>
+          <button
+            type="button"
             role="tab"
-            size="sm"
-            variant={section === 'voice' ? 'primary' : 'secondary'}
             aria-selected={section === 'voice'}
             onClick={() => setSection('voice')}
+            className={[
+              'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+              section === 'voice'
+                ? 'bg-brand text-brand-foreground hover:bg-brand-hover'
+                : 'bg-transparent text-muted hover:bg-brand/10 hover:text-text',
+            ].join(' ')}
           >
             Brand Voice &amp; Replies
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -137,17 +132,36 @@ export function BrandSettingsPage() {
         </div>
       </Card>
 
-      {section === 'attributes' ? (
+      {!activeBrand ? (
+        <div className="lg:h-[calc(100dvh-19.25rem)] lg:min-h-[28rem]">
+          {section === 'attributes' ? (
+            <AttributeList
+              brandName=""
+              items={undefined}
+              isPending={false}
+              isError={false}
+              error={null}
+            />
+          ) : (
+            <BrandVoiceForm brandName="" />
+          )}
+        </div>
+      ) : section === 'attributes' ? (
         /* Two equal panels: fill remaining viewport height down to the bottom outer gap; each scrolls inside. */
         <div className="grid grid-cols-1 gap-6 lg:h-[calc(100dvh-19.25rem)] lg:min-h-[28rem] lg:grid-cols-2">
-          <div className="min-h-0 lg:h-full">
-            <AttributeList
-              brandName={activeBrand}
-              items={filteredAttributesQuery.data}
-              isPending={filteredAttributesQuery.isPending}
-              isError={filteredAttributesQuery.isError}
-              error={filteredAttributesQuery.error}
-            />
+          <div className="flex min-h-0 flex-col gap-2 lg:h-full">
+            <p className="text-xs text-muted">
+              Default attributes by business category, plus this brand&apos;s custom ones.
+            </p>
+            <div className="min-h-0 flex-1">
+              <AttributeList
+                brandName={activeBrand}
+                items={filteredAttributesQuery.data}
+                isPending={filteredAttributesQuery.isPending}
+                isError={filteredAttributesQuery.isError}
+                error={filteredAttributesQuery.error}
+              />
+            </div>
           </div>
           <div className="min-h-0 lg:h-full">
             <AddAttributeForm
@@ -158,9 +172,7 @@ export function BrandSettingsPage() {
           </div>
         </div>
       ) : (
-        <div className="lg:h-[calc(100dvh-19.25rem)] lg:min-h-[28rem]">
-          <BrandVoiceForm brandName={activeBrand} />
-        </div>
+        <BrandVoiceForm brandName={activeBrand} />
       )}
     </div>
   )

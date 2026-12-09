@@ -8,10 +8,11 @@ React 19 + TypeScript + Vite dashboard for both assessment agents:
 
 | Path | Page | Purpose |
 |---|---|---|
-| `/` | `UploadPage` | Drag-and-drop `.xlsx` upload (max 5 MB), **How it works** 3-step guide + downloadable sample (`public/samples/sample_reviews.xlsx`), skipped-row table, and `?job=<id>` status polling |
+| `/` | `UploadPage` | Unified drag-and-drop `.xlsx` upload (raw reviews & Agent 3 v2 exports, max 5 MB), **How it works** 3-step guide + downloadable sample (`GET /response/template`, backed by `data/samples/response_sample_input.xlsx`), skipped-row table, and `?job=<id>` status polling |
+| `/results` | `ResultsIndexPage` | Lists recent Agent 3 analysis jobs and opens `/results/:jobId` |
 | `/results/:jobId` | `ResultsPage` | KPI cards, sentiment donut, business-filterable stacked attribute bars, recurring themes, searchable review table, verbatim `<mark>` + `Not mentioned` drawer (`EvidenceDrawer`), `.xlsx` download, and primary **Generate replies** CTA |
 | `/responses` | `ResponsesPage` | Agent 4 summary tiles, **Approval queue** (`Pending` / `Flagged` / `Approved` / `Rejected` / `All`), detail drawer (`Edit & approve`, `Approve`, `Reject`, `Publish (Mock)`), **Publishing history** tab with demo banner, and `.xlsx` download |
-| `/brands` | `BrandSettingsPage` | Debounced brand selector, indented attribute hierarchy tree, and custom attribute creation (`BrandVoice` stays API/CLI-only) |
+| `/brands` | `BrandSettingsPage` | Debounced brand selector, indented attribute hierarchy tree, custom attribute creation, and `BrandVoice` editor |
 
 ## Commands
 
@@ -22,7 +23,7 @@ npm run gen:api   # Regenerate openapi.json + src/shared/api/schema.d.ts via ../
 npm run dev       # Start Vite dev server on http://localhost:5173 (proxies /api/* -> localhost:8000)
 npm run lint      # ESLint
 npm run typecheck # TypeScript check (tsc -b --noEmit)
-npm test          # Vitest suite (26 files, 106 tests)
+npm test          # Vitest suite (31 files, 144 tests)
 npm run build     # Production bundle (dist/)
 ```
 

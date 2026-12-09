@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { LogOut, MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
+import { BarChart3, LogOut, MessageSquareReply, SlidersHorizontal, Upload } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { HealthBadge } from '@/app/layout/HealthBadge'
 import { ThemeToggle } from '@/app/layout/ThemeToggle'
@@ -16,13 +16,11 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       : 'text-muted hover:bg-surface-muted hover:text-text',
   ].join(' ')
 
-// Short labels keep the header to one row on desktop (two on phones); full agent names are
-// the page titles.
 const NAV_ITEMS = [
-  // Review analysis results open from an upload (/results/:jobId), so there is no list page.
-  { to: '/', label: 'Upload & Analyse', icon: Upload, end: true },
-  { to: '/responses', label: 'Replies & Approvals', icon: MessageSquareReply, end: false },
-  { to: '/brands', label: 'Brand Settings', icon: SlidersHorizontal, end: false },
+  { to: '/', label: 'Upload', icon: Upload, end: true },
+  { to: '/results', label: 'AI Review', icon: BarChart3, end: false },
+  { to: '/responses', label: 'AI Responses', icon: MessageSquareReply, end: false },
+  { to: '/brands', label: 'Brand Profile', icon: SlidersHorizontal, end: false },
 ] as const
 
 export function AppLayout() {

@@ -80,12 +80,20 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
   }, [onClose])
 
   function run(action: ResponseAction) {
+    if (mutation.isPending) return
     setLastAction(action.type)
     mutation.mutate(action, {
       onSuccess: (updated) => {
         setMode('view')
         setReason('')
         setDraft(updated.reply?.generated_response ?? '')
+        if (action.type === 'reject') {
+          onClose()
+          return
+        }
+        if (action.type === 'publish' && updated.publishing_status === 'Published') {
+          onClose()
+        }
       },
     })
   }
@@ -304,6 +312,33 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
 
         {item.status === 'Success' ? (
           <div className="space-y-3 border-t border-border px-6 py-4">
+            {mutation.isSuccess && lastAction === 'approve' ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-xs font-medium text-text"
+              >
+                <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                <span>Response approved. You can now publish it using Publish (Mock).</span>
+              </div>
+            ) : null}
+            {mutation.isSuccess && lastAction === 'reject' ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-medium text-text"
+              >
+                <XCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                <span>Response rejected.</span>
+              </div>
+            ) : null}
+            {mutation.isSuccess && lastAction === 'publish' && item.publishing_status === 'Published' ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-xs font-medium text-text"
+              >
+                <Send className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                <span>Response published to Mock GBP.</span>
+              </div>
+            ) : null}
             {mode === 'reject' ? (
               <div className="space-y-2">
                 <label htmlFor="reject-reason" className="text-xs font-medium text-text">
@@ -327,7 +362,11 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
               </div>
             ) : (
               <div className="flex flex-wrap gap-2" aria-label="Approval actions">
-                <Button disabled={busy || !allowed.approve} onClick={() => run({ type: 'approve' })}>
+                <Button
+                  variant={allowed.publish ? 'secondary' : 'primary'}
+                  disabled={busy || !allowed.approve}
+                  onClick={() => run({ type: 'approve' })}
+                >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   Approve
                 </Button>
@@ -351,7 +390,7 @@ export function ResponseDrawer({ item, onClose }: ResponseDrawerProps) {
                   Reject
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant={allowed.publish ? 'primary' : 'secondary'}
                   disabled={busy || !allowed.publish}
                   onClick={() => run({ type: 'publish' })}
                 >

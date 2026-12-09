@@ -1,4 +1,4 @@
-import { CornerDownRight } from 'lucide-react'
+import { CornerDownRight, Tags } from 'lucide-react'
 import { buildCategoryGroups } from '@/features/brands/attributeTree'
 import type { ApiError } from '@/shared/api/errors'
 import type { BrandAttributeItem } from '@/shared/api/types'
@@ -25,10 +25,16 @@ export function AttributeList({
 }: AttributeListProps) {
   if (!brandName.trim()) {
     return (
-      <Card className="flex h-full min-h-48 items-center justify-center text-center">
-        <p className="max-w-xs text-sm text-muted">
-          Enter a brand name above to view default and custom attributes.
-        </p>
+      <Card className="flex h-full min-h-64 items-center justify-center text-center">
+        <div className="flex max-w-sm flex-col items-center gap-2.5">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand">
+            <Tags className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm font-semibold text-text">No brand selected</h2>
+          <p className="text-xs leading-relaxed text-muted">
+            Enter a brand name above to view default and custom attributes.
+          </p>
+        </div>
       </Card>
     )
   }

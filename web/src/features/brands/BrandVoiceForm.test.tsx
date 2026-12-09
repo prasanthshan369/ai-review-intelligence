@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BrandSettingsPage } from '@/features/brands/BrandSettingsPage'
 import { BrandVoiceForm } from '@/features/brands/BrandVoiceForm'
 import * as responsesApi from '@/shared/api/responses'
 import { renderWithProviders } from '@/test/renderWithProviders'
@@ -17,6 +18,31 @@ vi.mock('@/shared/api/responses', async (importOriginal) => {
 describe('BrandVoiceForm', () => {
   afterEach(() => {
     vi.resetAllMocks()
+  })
+
+  it('shows a short hint instead of the form when brandName is empty', () => {
+    renderWithProviders(<BrandVoiceForm brandName="   " />)
+
+    expect(
+      screen.getByText('Enter a brand name above to view or customize its reply voice.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save Brand Voice/ })).not.toBeInTheDocument()
+    expect(responsesApi.getBrandVoice).not.toHaveBeenCalled()
+  })
+
+  it('does not prefill brand name on BrandSettingsPage and shows hint when empty', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<BrandSettingsPage />)
+
+    const brandInput = screen.getByLabelText('Brand name')
+    expect(brandInput).toHaveValue('')
+    expect(brandInput).toHaveAttribute('placeholder', 'e.g. Spice Garden')
+
+    await user.click(screen.getByRole('tab', { name: /Brand Voice & Replies/i }))
+    expect(
+      screen.getByText('Enter a brand name above to view or customize its reply voice.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save Brand Voice/ })).not.toBeInTheDocument()
   })
 
   it('shows default voice when no custom voice exists (404) and saves updates', async () => {
@@ -86,3 +112,14 @@ describe('BrandVoiceForm', () => {
   })
 })
 
+
+describe('BrandSettingsPage attributes tab', () => {
+  it('shows only a short hint (no forms) until a brand name is entered', () => {
+    renderWithProviders(<BrandSettingsPage />)
+
+    expect(
+      screen.getByText('Enter a brand name above to view default and custom attributes.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add Custom Attribute' })).not.toBeInTheDocument()
+  })
+})

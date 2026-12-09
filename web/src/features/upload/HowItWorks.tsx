@@ -1,20 +1,85 @@
-import { BarChart3, Download, Loader2, MessageSquareReply, PlayCircle } from 'lucide-react'
-import { DEMO_WORKBOOK_URL } from '@/features/upload/demoSample'
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  FileSpreadsheet,
+  Languages,
+  Loader2,
+  MessageSquareReply,
+  PlayCircle,
+  ShieldCheck,
+  Tags,
+  UserCheck,
+  type LucideIcon,
+} from 'lucide-react'
 
 const STEPS = [
   {
     title: 'Upload reviews',
-    text: 'One row per Google review in an .xlsx file.',
+    text: 'Drop a raw .xlsx review sheet or exported analysis workbook.',
   },
   {
     title: 'Review analysis',
-    text: 'Sentiment, business attributes and the review text that supports each result.',
+    text: 'Detects sentiment, business attributes, and supporting evidence.',
   },
   {
     title: 'Replies & approvals',
-    text: 'Generate unique replies, check flagged ones, approve and publish (Mock GBP).',
+    text: 'Generates brand-voice replies for human approval before publishing.',
   },
 ] as const
+
+interface AgentPoint {
+  Icon: LucideIcon
+  text: string
+}
+
+interface AgentGuide {
+  stage: string
+  title: string
+  Icon: LucideIcon
+  points: readonly AgentPoint[]
+}
+
+const AGENT_GUIDES: readonly AgentGuide[] = [
+  {
+    stage: 'Step 1 · Analyze',
+    title: 'Sentiment & Attribute Agent',
+    Icon: BarChart3,
+    points: [
+      {
+        Icon: Activity,
+        text: 'Detects overall and aspect-level sentiment across every review.',
+      },
+      {
+        Icon: Tags,
+        text: 'Matches feedback to category and custom brand attributes with exact text evidence.',
+      },
+      {
+        Icon: FileSpreadsheet,
+        text: 'Aggregates recurring issues, strengths, and downloadable Excel reports.',
+      },
+    ],
+  },
+  {
+    stage: 'Step 2 · Respond',
+    title: 'Response Intelligence Agent',
+    Icon: MessageSquareReply,
+    points: [
+      {
+        Icon: Languages,
+        text: 'Drafts tailored, brand-voice replies in the reviewer’s language.',
+      },
+      {
+        Icon: ShieldCheck,
+        text: 'Checks reply uniqueness against prior responses and safety guardrails.',
+      },
+      {
+        Icon: UserCheck,
+        text: 'Routes negative or flagged replies for human approval before publishing.',
+      },
+    ],
+  },
+]
 
 const REQUIRED_COLUMNS = [
   'Review ID',
@@ -25,27 +90,6 @@ const REQUIRED_COLUMNS = [
   'Star Rating',
 ]
 const OPTIONAL_COLUMNS = ['GBP Location ID', 'Reviewer Name', 'Review Date', 'Business Description']
-
-const AGENT_GUIDES = [
-  {
-    title: 'Review Sentiment & Attribute Intelligence',
-    Icon: BarChart3,
-    points: [
-      'Detects overall and aspect-level sentiment across every review.',
-      'Matches feedback to category and custom brand attributes with exact text evidence.',
-      'Aggregates attribute importance, recurring issues/strengths, and Excel reports.',
-    ],
-  },
-  {
-    title: 'Review Response Intelligence',
-    Icon: MessageSquareReply,
-    points: [
-      'Drafts tailored, brand-voice replies in the reviewer’s language.',
-      'Checks uniqueness against prior replies and screens safety guardrails.',
-      'Routes negative or flagged replies for human approval before Mock GBP publishing.',
-    ],
-  },
-] as const
 
 interface HowItWorksProps {
   /** Runs the normal upload flow with the bundled demo workbook. */
@@ -61,59 +105,75 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
       aria-label="How it works"
       className="hero-gradient flex h-full flex-col gap-5 rounded-xl p-6 shadow-sm"
     >
-      <h2 className="text-base font-semibold">How it works</h2>
-      <ol className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 lg:gap-6">
-        {STEPS.map((step, index) => (
-          <li key={step.title} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-xs font-semibold"
-            >
-              {index + 1}
-            </span>
-            <div>
-              <p className="text-sm font-semibold">{step.title}</p>
-              <p className="mt-0.5 text-sm">{step.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="my-auto grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {AGENT_GUIDES.map(({ title, Icon, points }) => (
+      <div className="space-y-3">
+        <h2 className="text-base font-semibold">How it works</h2>
+        <ol className="space-y-2.5">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="flex gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current/40 text-xs font-semibold"
+              >
+                {index + 1}
+              </span>
+              <div>
+                <p className="text-sm font-semibold">{step.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed opacity-80">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+        {AGENT_GUIDES.map(({ stage, title, Icon, points }, index) => (
           <div
             key={title}
-            className="flex flex-col gap-2.5 rounded-xl border border-current/15 bg-current/5 p-4"
+            className="flex flex-col justify-start gap-3.5 rounded-xl border border-current/15 bg-current/5 p-4"
           >
-            <div className="flex items-center gap-2">
-              <Icon className="h-4 w-4 shrink-0 opacity-85" aria-hidden="true" />
-              <h3 className="text-xs font-semibold tracking-wide uppercase">{title}</h3>
+            <div className="space-y-2 border-b border-current/10 pb-3">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider opacity-75">
+                <span>{stage}</span>
+                {index === 0 ? (
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-current/20 bg-current/10">
+                  <Icon className="h-4 w-4 opacity-90" aria-hidden="true" />
+                </span>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wide">{title}</h3>
+              </div>
             </div>
-            <ul className="space-y-1.5 text-xs leading-relaxed opacity-85">
-              {points.map((point) => (
-                <li key={point} className="flex gap-2">
-                  <span aria-hidden="true" className="opacity-60">
-                    •
-                  </span>
-                  <span>{point}</span>
+            <ul className="space-y-2.5 text-xs leading-relaxed opacity-85">
+              {points.map(({ Icon: PointIcon, text }) => (
+                <li key={text} className="flex items-start gap-2.5">
+                  <PointIcon
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-75"
+                    aria-hidden="true"
+                  />
+                  <span>{text}</span>
                 </li>
               ))}
             </ul>
           </div>
         ))}
       </div>
-      <div className="mt-auto space-y-4 rounded-xl border border-current/15 bg-current/5 p-4">
-        <dl className="space-y-1 text-sm">
+
+      <div className="mt-auto space-y-3 rounded-xl border border-current/15 bg-current/5 p-4">
+        <dl className="space-y-1 text-xs leading-relaxed">
           <div>
-            <dt className="inline font-semibold">Required columns: </dt>
-            <dd className="inline">{REQUIRED_COLUMNS.join(', ')}</dd>
+            <dt className="inline font-semibold">Required: </dt>
+            <dd className="inline opacity-85">{REQUIRED_COLUMNS.join(', ')}</dd>
           </div>
           <div>
             <dt className="inline font-semibold">Optional: </dt>
-            <dd className="inline">{OPTIONAL_COLUMNS.join(', ')}</dd>
+            <dd className="inline opacity-85">{OPTIONAL_COLUMNS.join(', ')}</dd>
           </div>
         </dl>
-        <div className={onTrySample ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'flex'}>
-          {onTrySample ? (
+
+        {onTrySample ? (
+          <div className="space-y-1.5">
             <button
               type="button"
               onClick={onTrySample}
@@ -127,24 +187,13 @@ export function HowItWorks({ onTrySample, isTryingSample = false, sampleError }:
               )}
               Try with sample data
             </button>
-          ) : null}
-          <a
-            href={DEMO_WORKBOOK_URL}
-            download
-            className="hero-button inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Download sample workbook
-          </a>
-        </div>
-        {onTrySample ? (
-          <p className="text-xs opacity-80">
-            Sample data: 10 fictional reviews for a demo restaurant brand, including a Tamil
-            review and two complaints the guardrails flag. Runs on simulated AI (no live model, no
-            API quota); your own uploads use the configured model.
-          </p>
+            <p className="text-center text-[11px] opacity-75">
+              9 sample reviews across 5 categories · Runs on simulated AI
+            </p>
+          </div>
         ) : null}
       </div>
+
       {sampleError ? (
         <p role="alert" className="text-sm font-semibold">
           {sampleError}

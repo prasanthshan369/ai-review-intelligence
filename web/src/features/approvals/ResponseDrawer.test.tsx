@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ResponsesPage } from '@/features/approvals/ResponsesPage'
@@ -74,14 +74,20 @@ describe('ResponseDrawer', () => {
     expect(d.getByRole('button', { name: /Publish \(Mock\)/ })).toBeDisabled()
   })
 
-  it('approves and updates the row from the server response', async () => {
+  it('approves, keeps drawer open, and promotes Publish (Mock) to primary action', async () => {
     vi.mocked(responsesApi.approveResponse).mockResolvedValue({ ...FLAGGED, approval_status: 'Approved' })
     const { user, dialog } = await openDrawer([FLAGGED], 'B101')
-    await user.click(within(dialog).getByRole('button', { name: /Approve$/ }))
+    const d = within(dialog)
+    await user.click(d.getByRole('button', { name: /Approve$/ }))
 
     expect(responsesApi.approveResponse).toHaveBeenCalledWith('b101')
-    expect(await within(dialog).findByText('Approved')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: /Publish \(Mock\)/ })).toBeEnabled()
+    expect(await d.findByText('Approved')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(d.getByText(/Response approved\. You can now publish it/i)).toBeInTheDocument()
+    const publishButton = d.getByRole('button', { name: /Publish \(Mock\)/ })
+    expect(publishButton).toBeEnabled()
+    expect(publishButton.className).toContain('bg-brand')
+    expect(d.getByRole('button', { name: /Approve$/ })).toBeDisabled()
   })
 
   it('shows the backend 409 message when an action is not allowed', async () => {
@@ -95,13 +101,18 @@ describe('ResponseDrawer', () => {
     expect(within(dialog).getByText('HTTP 409')).toBeInTheDocument()
   })
 
-  it('edit saves, shows the re-check result and returns to Pending', async () => {
+  it('edit saves, keeps drawer open, and stays open after subsequent approval', async () => {
     const newText = "We're sorry about the duplicate charge. Please contact our branch team."
-    vi.mocked(responsesApi.editResponse).mockResolvedValue({
+    const editedItem: ResponseItem = {
       ...FLAGGED,
       edited: true,
       reply: { ...FLAGGED.reply!, generated_response: newText },
       manual_review_reasons: ['Edited by a human reviewer; approve the edited reply explicitly'],
+    }
+    vi.mocked(responsesApi.editResponse).mockResolvedValue(editedItem)
+    vi.mocked(responsesApi.approveResponse).mockResolvedValue({
+      ...editedItem,
+      approval_status: 'Approved',
     })
     const { user, dialog } = await openDrawer([FLAGGED], 'B101')
     const d = within(dialog)
@@ -117,7 +128,12 @@ describe('ResponseDrawer', () => {
     expect(await d.findByText(/Edit saved and re-checked/)).toBeInTheDocument()
     expect(d.getByText(newText)).toBeInTheDocument()
     expect(d.getByText('Edited')).toBeInTheDocument()
-    expect(d.getByRole('button', { name: /Approve$/ })).toBeEnabled()
+
+    await user.click(d.getByRole('button', { name: /Approve$/ }))
+    expect(responsesApi.approveResponse).toHaveBeenCalledWith('b101')
+    expect(await d.findByText('Approved')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(d.getByRole('button', { name: /Publish \(Mock\)/ })).toBeEnabled()
   })
 
   it('blocks saving an empty edit', async () => {
@@ -128,23 +144,30 @@ describe('ResponseDrawer', () => {
     expect(d.getByRole('button', { name: 'Save & re-check' })).toBeDisabled()
   })
 
-  it('rejects with a reason', async () => {
-    vi.mocked(responsesApi.rejectResponse).mockResolvedValue({
+  it('rejects with a reason and closes the drawer', async () => {
+    const rejected: ResponseItem = {
       ...FLAGGED,
       approval_status: 'Rejected',
       rejection_reason: 'tone',
+    }
+    vi.mocked(responsesApi.rejectResponse).mockImplementation(async () => {
+      vi.mocked(responsesApi.listResponses).mockResolvedValue([rejected])
+      return rejected
     })
     const { user, dialog } = await openDrawer([FLAGGED], 'B101')
     const d = within(dialog)
     await user.click(d.getByRole('button', { name: /Reject/ }))
     await user.type(d.getByLabelText(/Rejection reason/), 'tone')
     await user.click(d.getByRole('button', { name: 'Confirm reject' }))
+
     expect(responsesApi.rejectResponse).toHaveBeenCalledWith('b101', 'tone')
-    expect(await d.findByText('Rejected')).toBeInTheDocument()
-    expect(d.getByText('tone')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await screen.findByText(/1 rejected/i)).toBeInTheDocument()
   })
 
-  it('publishes through the mock and shows a publish failure with retry', async () => {
+  it('publishes through the mock and keeps drawer open on failure with retry', async () => {
     const approved = { ...FLAGGED, approval_status: 'Approved' as const }
     serverPublishes({
       ...approved,
@@ -156,11 +179,12 @@ describe('ResponseDrawer', () => {
     await user.click(d.getByRole('button', { name: /Publish \(Mock\)/ }))
     // The error shows in the "What to do" guidance and in the publishing section.
     expect(await d.findAllByText(/GBP Location ID is required/)).toHaveLength(2)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(d.getByRole('status', { name: 'What to do' })).toHaveTextContent('Mock publish failed')
     expect(d.getByRole('button', { name: /Retry publish \(Mock\)/ })).toBeEnabled()
   })
 
-  it('shows publish success with date and mock reply id', async () => {
+  it('closes the drawer after successful mock publish', async () => {
     const approved = { ...FLAGGED, approval_status: 'Approved' as const }
     serverPublishes({
       ...approved,
@@ -170,9 +194,33 @@ describe('ResponseDrawer', () => {
     })
     const { user, dialog } = await openDrawer([approved], 'B101')
     await user.click(within(dialog).getByRole('button', { name: /Publish \(Mock\)/ }))
-    expect(await within(dialog).findByText('mock-gbp-reply-abc')).toBeInTheDocument()
-    expect(within(dialog).getByText('Published')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: /Approve$/ })).toBeDisabled()
+
+    expect(responsesApi.publishResponse).toHaveBeenCalledWith('b101')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await screen.findByText('Published')).toBeInTheDocument()
+  })
+
+  it('prevents duplicate submissions while an action is processing', async () => {
+    let resolveApprove!: (value: ResponseItem) => void
+    vi.mocked(responsesApi.approveResponse).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveApprove = resolve
+        }),
+    )
+    const { user, dialog } = await openDrawer([FLAGGED], 'B101')
+    const d = within(dialog)
+    const approveBtn = d.getByRole('button', { name: /Approve$/ })
+
+    await user.click(approveBtn)
+    expect(approveBtn).toBeDisabled()
+    await user.click(approveBtn)
+    expect(responsesApi.approveResponse).toHaveBeenCalledTimes(1)
+
+    resolveApprove({ ...FLAGGED, approval_status: 'Approved' })
+    expect(await d.findByText('Approved')).toBeInTheDocument()
   })
 
   it('shows the failure reason and no actions for a generation failure', async () => {

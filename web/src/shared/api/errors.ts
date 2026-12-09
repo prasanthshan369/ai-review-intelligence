@@ -5,6 +5,8 @@ export interface ApiError {
   status?: number
   message: string
   rowErrors?: RowError[]
+  missingColumns?: string[]
+  templateUrl?: string
 }
 
 declare module '@tanstack/react-query' {
@@ -94,7 +96,22 @@ function formatValidationArray(detail: unknown[]): string | undefined {
   return parts.length > 0 ? parts.join('; ') : undefined
 }
 
-function extractDetail(data: unknown): { message?: string; rowErrors?: RowError[] } {
+function parseStringList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined
+  }
+  const items = raw.filter(
+    (item): item is string => typeof item === 'string' && item.trim().length > 0,
+  )
+  return items.length > 0 ? items : undefined
+}
+
+function extractDetail(data: unknown): {
+  message?: string
+  rowErrors?: RowError[]
+  missingColumns?: string[]
+  templateUrl?: string
+} {
   if (!isRecord(data) || data.detail === undefined) {
     return {}
   }
@@ -115,7 +132,12 @@ function extractDetail(data: unknown): { message?: string; rowErrors?: RowError[
         ? detail.message.trim()
         : undefined
     const rowErrors = parseRowErrors(detail.row_errors)
-    return { message, rowErrors }
+    const missingColumns = parseStringList(detail.missing_columns)
+    const templateUrl =
+      typeof detail.template_url === 'string' && detail.template_url.trim()
+        ? detail.template_url.trim()
+        : undefined
+    return { message, rowErrors, missingColumns, templateUrl }
   }
 
   return {}
@@ -130,13 +152,15 @@ export async function toApiError(err: unknown): Promise<ApiError> {
 
     const { status } = err.response
     const data = await normalizeResponseData(err.response.data)
-    const { message: detailMessage, rowErrors } = extractDetail(data)
+    const { message: detailMessage, rowErrors, missingColumns, templateUrl } = extractDetail(data)
     const fallback = defaultMessageForStatus(status) ?? (err.message || 'Request failed')
 
     return {
       status,
       message: detailMessage ?? fallback,
       ...(rowErrors ? { rowErrors } : {}),
+      ...(missingColumns ? { missingColumns } : {}),
+      ...(templateUrl ? { templateUrl } : {}),
     }
   }
 

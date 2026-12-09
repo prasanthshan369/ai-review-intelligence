@@ -123,7 +123,7 @@ export function AddAttributeForm({
         Add Custom Attribute
       </h2>
       <p className="mt-1 text-xs text-muted">
-        Attach a brand-specific attribute to an existing or new category.
+        Add your own attribute so the AI also tracks it for this brand, e.g. Valet Parking.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-1 flex-col gap-4">

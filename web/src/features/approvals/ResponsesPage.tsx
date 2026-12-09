@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Eye } from 'lucide-react'
+import { CheckCircle2, Eye, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { ApprovalQueueTable } from '@/features/approvals/ApprovalQueueTable'
 import { PublishingHistoryTable } from '@/features/approvals/PublishingHistoryTable'
@@ -59,8 +59,10 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
 ]
 
 export function ResponsesPage() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const jobId = searchParams.get('job')?.trim() || null
+  const alreadyResponded = searchParams.get('alreadyResponded') === '1'
+  const [toastDismissed, setToastDismissed] = useState(false)
   const [tab, setTab] = useState<Tab>('queue')
   const [filter, setFilter] = useState<QueueFilter>('Pending')
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('All')
@@ -191,6 +193,32 @@ export function ResponsesPage() {
           {jobId && jobReady ? <ResponseExcelButton jobId={jobId} /> : null}
         </div>
       </div>
+
+      {alreadyResponded && !toastDismissed ? (
+        <div
+          role="status"
+          className="fixed bottom-8 left-6 right-6 z-50 flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-bg py-3.5 pl-5 pr-6 text-sm text-text shadow-xl sm:bottom-12 sm:left-auto sm:right-12 sm:max-w-md"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+          <p className="font-medium text-text">
+            All reviews already have AI responses. You can view them in AI Responses.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setToastDismissed(true)
+              const next = new URLSearchParams(searchParams)
+              next.delete('alreadyResponded')
+              setSearchParams(next, { replace: true })
+            }}
+            aria-label="Dismiss notification"
+            className="ml-1 rounded-md p-1 text-danger transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1.5 bg-text" />
+        </div>
+      ) : null}
 
       {jobId ? <JobProgress jobId={jobId} /> : null}
 

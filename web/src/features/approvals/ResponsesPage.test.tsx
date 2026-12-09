@@ -149,4 +149,18 @@ describe('ResponsesPage summary tiles and attention cue', () => {
     const routineRow = screen.getByRole('row', { name: 'Open response for review R201' })
     expect(within(routineRow).queryByLabelText(/Needs attention/)).toBeNull()
   })
+
+  it('shows the already-responded notice when redirected with alreadyResponded=1', async () => {
+    vi.mocked(responsesApi.listResponses).mockResolvedValue(ITEMS)
+
+    renderWithProviders(<ResponsesPage />, {
+      routePath: '/responses',
+      initialEntries: ['/responses?alreadyResponded=1'],
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(
+      'All reviews already have AI responses. You can view them in AI Responses.',
+    )
+  })
 })

@@ -1,3 +1,4 @@
+import type { AxiosProgressEvent } from 'axios'
 import { apiClient, request } from '@/shared/api/client'
 import { extractFilename, type DownloadedExcel } from '@/shared/api/reviewIntelligence'
 import type {
@@ -6,6 +7,10 @@ import type {
   JobStatusResponse,
   ResponseItem,
   ResponseJobCreated,
+  ResponseUploadCreated,
+  ResponseUploadStartRequest,
+  ResponseUploadStartResponse,
+  ResponseUploadStatusResponse,
 } from '@/shared/api/types'
 
 /** Backend cap for one `/response/responses` page. */
@@ -114,5 +119,65 @@ export function saveBrandVoice(voice: BrandVoice): Promise<BrandVoice> {
   return request(async () => {
     const { data } = await apiClient.put<BrandVoice>('/response/brand-voices', voice)
     return data
+  })
+}
+
+export function uploadResponseWorkbook(
+  file: File,
+  onUploadProgress?: (percent: number) => void,
+): Promise<ResponseUploadCreated> {
+  return request(async () => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const { data } = await apiClient.post<ResponseUploadCreated>('/response/uploads', formData, {
+      onUploadProgress: onUploadProgress
+        ? (event: AxiosProgressEvent) => {
+            const percent =
+              event.total && event.total > 0
+                ? Math.min(100, Math.round((event.loaded * 100) / event.total))
+                : event.progress !== undefined
+                  ? Math.min(100, Math.round(event.progress * 100))
+                  : undefined
+            if (percent !== undefined) {
+              onUploadProgress(percent)
+            }
+          }
+        : undefined,
+    })
+    return data
+  })
+}
+
+export function startResponseUpload(
+  uploadId: string,
+  options?: Partial<ResponseUploadStartRequest>,
+): Promise<ResponseUploadStartResponse> {
+  return request(async () => {
+    const { data } = await apiClient.post<ResponseUploadStartResponse>(
+      `/response/uploads/${encodeURIComponent(uploadId)}/start`,
+      options ?? {},
+    )
+    return data
+  })
+}
+
+export function getResponseUploadStatus(uploadId: string): Promise<ResponseUploadStatusResponse> {
+  return request(async () => {
+    const { data } = await apiClient.get<ResponseUploadStatusResponse>(
+      `/response/uploads/${encodeURIComponent(uploadId)}`,
+    )
+    return data
+  })
+}
+
+export function downloadResponseTemplate(): Promise<DownloadedExcel> {
+  return request(async () => {
+    const response = await apiClient.get<Blob>('/response/template', {
+      responseType: 'blob',
+    })
+    return {
+      blob: response.data,
+      filename: extractFilename(response.headers['content-disposition'], 'response_sample_input.xlsx'),
+    }
   })
 }

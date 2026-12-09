@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Eye, MessageSquareReply } from 'lucide-react'
+import { ArrowLeft, Eye, MessageSquareReply, Upload } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
-import { setLastAnalysisJobId } from '@/features/jobs/lastJobStorage'
+import {
+  clearLastAnalysisJobId,
+  getLastAnalysisJobId,
+  setLastAnalysisJobId,
+} from '@/features/jobs/lastJobStorage'
 import { useJobStatus } from '@/features/jobs/useJobStatus'
 import { AttributeBars } from '@/features/results/AttributeBars'
 import { GenerateRepliesButton } from '@/features/approvals/GenerateRepliesButton'
@@ -30,12 +34,19 @@ export function ResultsPage() {
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
   const statusQuery = useJobStatus(jobId ?? null)
+  const isUnavailableJob = statusQuery.isError && statusQuery.error.status === 404
 
   useEffect(() => {
-    if (jobId) {
+    if (jobId && statusQuery.isSuccess) {
       setLastAnalysisJobId(jobId)
     }
-  }, [jobId])
+  }, [jobId, statusQuery.isSuccess])
+
+  useEffect(() => {
+    if (jobId && isUnavailableJob && getLastAnalysisJobId() === jobId) {
+      clearLastAnalysisJobId()
+    }
+  }, [isUnavailableJob, jobId])
   const isCompleted = statusQuery.data?.status === 'completed'
   const resultsQuery = useJobResults(jobId, isCompleted)
 
@@ -194,6 +205,25 @@ export function ResultsPage() {
         <ErrorMessage error={{ message: 'Missing job ID' }} title="Unable to load results" />
       ) : statusQuery.isPending ? (
         <ResultsSkeleton />
+      ) : isUnavailableJob ? (
+        <Card className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-text">
+              Analysis job unavailable or expired
+            </h2>
+            <p className="text-sm text-muted">
+              This analysis job could not be found. It may have expired or been removed. Upload a
+              workbook to run a new analysis.
+            </p>
+          </div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Upload &amp; Analyse
+          </Link>
+        </Card>
       ) : statusQuery.isError || !isCompleted ? (
         <JobStatusCard jobId={jobId} />
       ) : resultsQuery.isPending ? (

@@ -25,6 +25,9 @@ describe('AddAttributeForm', () => {
       />,
     )
 
+    expect(
+      screen.getByText(/Add your own attribute so the AI also tracks it for this brand/),
+    ).toBeInTheDocument()
     await user.type(screen.getByLabelText('Name'), 'Valet Parking')
     expect(screen.getByLabelText('Attribute ID')).toHaveValue('valet_parking')
   })

@@ -124,12 +124,13 @@ describe('Publishing history', () => {
     await user.click(screen.getByRole('button', { name: 'Approved' }))
     await user.click(screen.getByRole('row', { name: 'Open response for review R202' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Publish \(Mock\)/ }))
-    await within(screen.getByRole('dialog')).findByText('mock-gbp-reply-new')
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
     expect(responsesApi.publishResponse).toHaveBeenCalledWith('a1')
     await vi.waitFor(() =>
       expect(vi.mocked(responsesApi.listResponses).mock.calls.length).toBeGreaterThan(callsBefore),
     )
-    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('tab', { name: 'Publishing history' }))
     expect(
       within(screen.getByRole('tabpanel')).getByRole('row', { name: /review R202/ }),

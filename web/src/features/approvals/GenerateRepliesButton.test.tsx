@@ -40,6 +40,20 @@ describe('GenerateRepliesButton', () => {
     expect(await screen.findByText('at /responses?job=job-9')).toBeInTheDocument()
   })
 
+  it('navigates directly to AI Responses when all reviews already have replies', async () => {
+    vi.mocked(responsesApi.createResponseJob).mockResolvedValue({
+      job_id: null,
+      accepted: 0,
+      skipped_published: ['R1', 'R2'],
+      message: 'All reviews already have AI responses; no new replies were required.',
+    })
+    renderButton()
+    await userEvent.setup().click(screen.getByRole('button', { name: /Generate replies/ }))
+
+    expect(await screen.findByText('at /responses?alreadyResponded=1')).toBeInTheDocument()
+    expect(screen.queryByText(/Could not start reply generation/)).not.toBeInTheDocument()
+  })
+
   it('shows why a job could not start', async () => {
     vi.mocked(responsesApi.createResponseJob).mockRejectedValue({
       status: 503,

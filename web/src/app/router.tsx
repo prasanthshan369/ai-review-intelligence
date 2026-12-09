@@ -15,6 +15,13 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <UploadPage /> },
           {
+            path: 'results',
+            lazy: async () => {
+              const { ResultsIndexPage } = await import('@/features/results/ResultsIndexPage')
+              return { Component: ResultsIndexPage }
+            },
+          },
+          {
             path: 'results/:jobId',
             lazy: async () => {
               const { ResultsPage } = await import('@/features/results/ResultsPage')

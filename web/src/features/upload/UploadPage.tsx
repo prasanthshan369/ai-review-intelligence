@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, History, RotateCcw, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, History, RotateCcw, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { JobStatusCard } from '@/features/jobs/JobStatusCard'
 import {
@@ -9,10 +9,11 @@ import {
 } from '@/features/jobs/lastJobStorage'
 import { loadDemoWorkbook } from '@/features/upload/demoSample'
 import { HowItWorks } from '@/features/upload/HowItWorks'
-import { UploadForm } from '@/features/upload/UploadForm'
-import { useCreateExcelJob } from '@/features/upload/useCreateExcelJob'
+import {
+  UnifiedUploadCard,
+  type UnifiedUploadCardHandle,
+} from '@/features/upload/UnifiedUploadCard'
 import type { RowError } from '@/shared/api/types'
-import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 
@@ -102,7 +103,7 @@ export function UploadPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeJobId = searchParams.get('job')?.trim() || null
   const [recentJobId, setRecentJobId] = useState<string | null>(() => getLastAnalysisJobId())
-  const uploadMutation = useCreateExcelJob()
+  const uploadCardRef = useRef<UnifiedUploadCardHandle | null>(null)
   const [isLoadingSample, setIsLoadingSample] = useState(false)
   const [sampleError, setSampleError] = useState<string | null>(null)
 
@@ -112,21 +113,17 @@ export function UploadPage() {
     }
   }, [activeJobId])
 
-  function handleSubmitFile(file: File, demo = false) {
-    uploadMutation.mutate({ file, demo }, {
-      onSuccess: (created) => {
-        setLastAnalysisJobId(created.job_id)
-        setRecentJobId(created.job_id)
-        setSearchParams({ job: created.job_id })
-      },
-    })
+  function handleJobStarted(jobId: string) {
+    setLastAnalysisJobId(jobId)
+    setRecentJobId(jobId)
   }
 
   async function handleTrySample() {
     setSampleError(null)
     setIsLoadingSample(true)
     try {
-      handleSubmitFile(await loadDemoWorkbook(), true)
+      const file = await loadDemoWorkbook()
+      uploadCardRef.current?.submitSampleFile(file)
     } catch (err) {
       setSampleError(err instanceof Error ? err.message : 'Sample data could not be loaded')
     } finally {
@@ -135,7 +132,6 @@ export function UploadPage() {
   }
 
   function handleUploadAnother() {
-    uploadMutation.reset()
     setRecentJobId(getLastAnalysisJobId())
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
@@ -158,16 +154,13 @@ export function UploadPage() {
           <RecentAnalysisBanner jobId={recentJobId} onDismiss={handleDismissRecent} />
         ) : null}
         <div className="grid gap-6 lg:flex-1 lg:grid-cols-[3fr_2fr]">
-          <UploadForm
-            onSubmitFile={handleSubmitFile}
-            isPending={uploadMutation.isPending}
-            uploadPercent={uploadMutation.uploadPercent}
-            error={uploadMutation.error}
-            onClearError={uploadMutation.reset}
+          <UnifiedUploadCard
+            ref={uploadCardRef}
+            onJobStarted={handleJobStarted}
           />
           <HowItWorks
             onTrySample={handleTrySample}
-            isTryingSample={isLoadingSample || uploadMutation.isPending}
+            isTryingSample={isLoadingSample}
             sampleError={sampleError}
           />
         </div>
@@ -175,24 +168,12 @@ export function UploadPage() {
     )
   }
 
-  const createdJob =
-    uploadMutation.data?.job_id === activeJobId ? uploadMutation.data : undefined
-  const skippedRows = createdJob?.row_errors ?? []
+  const skippedRows: RowError[] = []
 
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {createdJob ? (
-          <Badge variant="success" className="rounded-lg px-3 py-1.5 text-sm">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Accepted {createdJob.accepted}{' '}
-              {createdJob.accepted === 1 ? 'review' : 'reviews'}
-            </span>
-          </Badge>
-        ) : (
-          <div />
-        )}
+        <div />
         <Button variant="secondary" onClick={handleUploadAnother}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           Upload another file
