@@ -21,12 +21,20 @@ def get_db(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator[Ses
 
 def get_graph(request: Request) -> ReviewIntelligenceGraph:
     """Return the compiled Agent 3 graph or raise 503 if Gemini is not configured."""
-    graph = getattr(request.app.state, "review_intelligence_graph", None)
+    graph = get_optional_graph(request)
     if graph is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Gemini is not configured",
         )
+    return graph
+
+
+def get_optional_graph(request: Request) -> ReviewIntelligenceGraph | None:
+    """Return the compiled Agent 3 graph if configured, else None."""
+    graph = getattr(request.app.state, "review_intelligence_graph", None)
+    if graph is None:
+        return None
     return cast(ReviewIntelligenceGraph, graph)
 
 
@@ -66,6 +74,7 @@ __all__ = [
     "get_base_catalog",
     "get_db",
     "get_graph",
+    "get_optional_graph",
     "get_response_runtime",
     "get_review_source",
     "get_settings",

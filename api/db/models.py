@@ -151,15 +151,25 @@ class Job(TimestampMixin, Base):
 class Review(TimestampMixin, Base):
     """Normalized customer review persisted for Agent 3/4 workflows."""
 
-    # review_id is the external Review ID from input Excel/API and is assumed
-    # globally unique across brands and stores (documented prototype limitation).
     __tablename__ = "reviews"
+    __table_args__ = (
+        UniqueConstraint(
+            "location_key",
+            "external_review_id",
+            name="uq_reviews_location_external_id",
+        ),
+        UniqueConstraint("content_fingerprint", name="uq_reviews_content_fingerprint"),
+    )
 
     review_id: Mapped[str] = mapped_column(Text, primary_key=True)
     store_id: Mapped[int] = mapped_column(
         ForeignKey("stores.id", ondelete="CASCADE"),
         nullable=False,
     )
+    external_review_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    location_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    content_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     review_text: Mapped[str] = mapped_column(Text, nullable=False)
     star_rating: Mapped[int] = mapped_column(Integer, nullable=False)
     reviewer_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -175,6 +185,34 @@ class Review(TimestampMixin, Base):
     attribute_sentiments: Mapped[list["AttributeSentimentRecord"]] = relationship(
         back_populates="review",
         cascade="all, delete-orphan",
+    )
+
+
+class JobReview(Base):
+    """Association between a batch job and its reviews (new, updated, or reused)."""
+
+    __tablename__ = "job_reviews"
+    __table_args__ = (
+        CheckConstraint(
+            "disposition IN ('new', 'updated', 'reused', 'failed')",
+            name="ck_job_reviews_disposition",
+        ),
+    )
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("jobs.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    review_id: Mapped[str] = mapped_column(
+        ForeignKey("reviews.review_id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    disposition: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 

@@ -9,6 +9,11 @@ import openpyxl  # type: ignore[import-untyped]
 from openpyxl.utils.exceptions import InvalidFileException  # type: ignore[import-untyped]
 from pydantic import ValidationError
 
+from core.reviews import (
+    compute_content_fingerprint,
+    compute_location_key,
+    fingerprint_review_id,
+)
 from core.schemas.excel_rows import ReadResult, RowError
 from core.schemas.review import ReviewInput
 
@@ -16,24 +21,43 @@ from core.schemas.review import ReviewInput
 class ExcelFormatError(Exception):
     """Raised when an input Excel file is unreadable or missing required columns."""
 
+    def __init__(self, message: str, *, missing_columns: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.missing_columns: list[str] = list(missing_columns) if missing_columns else []
+
 
 _HEADER_TO_FIELD: dict[str, str] = {
     "reviewid": "review_id",
     "gbplocationid": "gbp_location_id",
+    "locationid": "gbp_location_id",
+    "gbpid": "gbp_location_id",
     "businessname": "business_name",
+    "business": "business_name",
+    "locationname": "business_name",
     "brandname": "brand_name",
+    "brand": "brand_name",
     "businesscategory": "business_category",
+    "category": "business_category",
     "reviewtext": "review_text",
+    "review": "review_text",
+    "comment": "review_text",
+    "comments": "review_text",
+    "reviewcomment": "review_text",
     "starrating": "star_rating",
+    "rating": "star_rating",
+    "stars": "star_rating",
+    "reviewrating": "star_rating",
     "reviewername": "reviewer_name",
+    "reviewer": "reviewer_name",
+    "customername": "reviewer_name",
     "reviewdate": "review_date",
+    "date": "review_date",
     "businessdescription": "business_description",
 }
 
 _REQUIRED_FIELDS: tuple[tuple[str, str], ...] = (
     ("review_id", "Review ID"),
     ("business_name", "Business Name"),
-    ("brand_name", "Brand Name"),
     ("business_category", "Business Category"),
     ("review_text", "Review Text"),
     ("star_rating", "Star Rating"),
@@ -41,7 +65,7 @@ _REQUIRED_FIELDS: tuple[tuple[str, str], ...] = (
 
 
 def _normalize_header(raw: object) -> str:
-    return re.sub(r"[\s_]+", "", str(raw)).lower()
+    return re.sub(r"[^a-z0-9]+", "", str(raw).lower())
 
 
 def _is_blank(value: object) -> bool:
@@ -143,7 +167,10 @@ def _map_headers(header_row: tuple[object, ...]) -> dict[str, int]:
 
     missing = [label for field, label in _REQUIRED_FIELDS if field not in column_map]
     if missing:
-        raise ExcelFormatError(f"Missing required column(s): {', '.join(missing)}")
+        raise ExcelFormatError(
+            f"Missing required column(s): {', '.join(missing)}",
+            missing_columns=missing,
+        )
     return column_map
 
 
@@ -158,26 +185,49 @@ def _parse_review_row(
     row_number: int,
     row: tuple[object, ...],
     column_map: dict[str, int],
-) -> ReviewInput | RowError:
+) -> tuple[ReviewInput, bool] | RowError:
     raw_review_id = _optional_str(_cell_value(row, column_map, "review_id"))
     raw_review_text = _cell_value(row, column_map, "review_text")
 
     try:
         star_rating = _parse_star_rating(_cell_value(row, column_map, "star_rating"))
         review_date = _parse_review_date(_cell_value(row, column_map, "review_date"))
-        return ReviewInput(
-            review_id=_required_str(_cell_value(row, column_map, "review_id")),
-            brand_name=_required_str(_cell_value(row, column_map, "brand_name")),
-            business_name=_required_str(_cell_value(row, column_map, "business_name")),
-            business_category=_required_str(_cell_value(row, column_map, "business_category")),
-            review_text=_required_str(raw_review_text),
-            star_rating=star_rating,
-            business_description=_optional_str(
-                _cell_value(row, column_map, "business_description")
+        business_name = _required_str(_cell_value(row, column_map, "business_name"))
+        raw_brand = _optional_str(_cell_value(row, column_map, "brand_name"))
+        used_brand_fallback = raw_brand is None
+        brand_name = raw_brand if raw_brand is not None else business_name
+        gbp_location_id = _optional_str(_cell_value(row, column_map, "gbp_location_id"))
+        reviewer_name = _optional_str(_cell_value(row, column_map, "reviewer_name"))
+        review_text = _required_str(raw_review_text)
+
+        resolved_review_id = raw_review_id
+        if resolved_review_id is None:
+            location_key = compute_location_key(gbp_location_id, brand_name, business_name)
+            fp = compute_content_fingerprint(
+                location_key=location_key,
+                review_text=review_text,
+                star_rating=star_rating,
+                reviewer_name=reviewer_name,
+                review_date=review_date,
+            )
+            resolved_review_id = fingerprint_review_id(fp)
+
+        return (
+            ReviewInput(
+                review_id=resolved_review_id,
+                brand_name=brand_name,
+                business_name=business_name,
+                business_category=_required_str(_cell_value(row, column_map, "business_category")),
+                review_text=review_text,
+                star_rating=star_rating,
+                business_description=_optional_str(
+                    _cell_value(row, column_map, "business_description")
+                ),
+                gbp_location_id=gbp_location_id,
+                reviewer_name=reviewer_name,
+                review_date=review_date,
             ),
-            gbp_location_id=_optional_str(_cell_value(row, column_map, "gbp_location_id")),
-            reviewer_name=_optional_str(_cell_value(row, column_map, "reviewer_name")),
-            review_date=review_date,
+            used_brand_fallback,
         )
     except ValidationError as exc:
         reason = _sanitize_reason(_format_validation_error(exc), raw_review_text)
@@ -193,7 +243,15 @@ def _collect_workbook_rows(
 ) -> ReadResult:
     reviews: list[ReviewInput] = []
     errors: list[RowError] = []
+    warnings: list[str] = []
     seen_review_ids: set[str] = set()
+    brand_column_missing = "brand_name" not in column_map
+    blank_brand_rows = 0
+
+    if brand_column_missing:
+        warnings.append(
+            "Brand Name column is missing; using Business Name as the fallback brand."
+        )
 
     for row_number, raw_row in enumerate(rows_iter, start=2):
         row = tuple(raw_row)
@@ -205,24 +263,34 @@ def _collect_workbook_rows(
             errors.append(parsed)
             continue
 
-        if parsed.review_id in seen_review_ids:
+        review, used_brand_fallback = parsed
+        if review.review_id in seen_review_ids:
             errors.append(
                 RowError(
                     row_number=row_number,
-                    review_id=parsed.review_id,
-                    reason=f"Duplicate Review ID: {parsed.review_id}",
+                    review_id=review.review_id,
+                    reason=f"Duplicate Review ID: {review.review_id}",
                 )
             )
             continue
 
-        seen_review_ids.add(parsed.review_id)
-        reviews.append(parsed)
+        if used_brand_fallback and not brand_column_missing:
+            blank_brand_rows += 1
 
-    return ReadResult(reviews=reviews, errors=errors)
+        seen_review_ids.add(review.review_id)
+        reviews.append(review)
+
+    if blank_brand_rows > 0:
+        warnings.append(
+            f"Brand Name is blank on {blank_brand_rows} row(s); "
+            "using Business Name as the fallback brand."
+        )
+
+    return ReadResult(reviews=reviews, errors=errors, warnings=warnings)
 
 
-def read_reviews_excel(path: str | Path) -> ReadResult:
-    """Read and validate GBP reviews from the active sheet of an Excel workbook."""
+def read_reviews_excel(path: str | Path, *, sheet_name: str | None = None) -> ReadResult:
+    """Read and validate GBP reviews from the given sheet (or active sheet) of an Excel workbook."""
     file_path = Path(path)
     try:
         workbook = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
@@ -231,7 +299,12 @@ def read_reviews_excel(path: str | Path) -> ReadResult:
 
     try:
         try:
-            sheet = workbook.active
+            if sheet_name is not None:
+                if sheet_name not in workbook.sheetnames:
+                    raise ExcelFormatError(f"Missing worksheet '{sheet_name}'")
+                sheet = workbook[sheet_name]
+            else:
+                sheet = workbook.active
             if sheet is None:
                 raise ExcelFormatError("Workbook contains no active worksheet")
 

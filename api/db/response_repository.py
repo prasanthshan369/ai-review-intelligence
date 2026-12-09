@@ -138,6 +138,42 @@ def published_review_ids(session: Session, review_ids: Sequence[str]) -> set[str
     )
 
 
+def skippable_response_review_ids(
+    session: Session,
+    review_ids: Sequence[str],
+    *,
+    reused_review_ids: set[str],
+) -> set[str]:
+    """Return review_ids whose existing Agent 4 reply must NOT be overwritten.
+
+    Protects all Published and Approved replies unconditionally, and reuses existing
+    successful (non-Rejected) replies for unchanged (`reused`) reviews.
+    """
+    if not review_ids:
+        return set()
+    rows = session.execute(
+        select(
+            ResponseRecord.review_id,
+            ResponseRecord.status,
+            ResponseRecord.approval_status,
+            ResponseRecord.publishing_status,
+        ).where(ResponseRecord.review_id.in_(review_ids))
+    ).all()
+    skip: set[str] = set()
+    for review_id, status_val, approval_val, publishing_val in rows:
+        if publishing_val == PublishingStatus.Published.value:
+            skip.add(review_id)
+        elif approval_val == ApprovalStatus.Approved.value:
+            skip.add(review_id)
+        elif (
+            review_id in reused_review_ids
+            and status_val == RowStatus.Success.value
+            and approval_val != ApprovalStatus.Rejected.value
+        ):
+            skip.add(review_id)
+    return skip
+
+
 def save_response_results(
     session: Session, job_id: uuid.UUID, results: Sequence[ResponseOutput]
 ) -> list[uuid.UUID]:

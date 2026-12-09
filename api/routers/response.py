@@ -3,9 +3,21 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -14,6 +26,7 @@ from api.dependencies import (
     get_base_catalog,
     get_db,
     get_graph,
+    get_optional_graph,
     get_response_runtime,
     get_review_source,
     get_settings,
@@ -29,11 +42,24 @@ from api.schemas import (
     ResponseJobCreated,
     ResponseJobResults,
     ResponseReject,
+    ResponseUploadCreated,
+    ResponseUploadStartRequest,
+    ResponseUploadStartResponse,
+    ResponseUploadStatusResponse,
+)
+from api.services.response_uploads import (
+    TEMPLATE_URL,
+    Agent3GraphUnavailableError,
+    InvalidResponseUploadError,
+    UploadAlreadyStartedError,
+    UploadNotFoundError,
+    get_response_upload_status,
+    inspect_response_upload,
+    start_response_upload,
 )
 from api.services.responses import (
     BrandVoiceNotFoundError,
     MissingAnalysisError,
-    NothingToRespondError,
     ResponseRuntime,
     approve_response,
     edit_response,
@@ -53,7 +79,12 @@ from api.services.review_intelligence_jobs import (
     JobNotFoundError,
     enqueue_agent3_job,
 )
-from api.services.review_intelligence_uploads import find_duplicate_review_ids
+from api.services.review_intelligence_uploads import (
+    MAX_EXCEL_BYTES,
+    ExcelUploadTooLargeError,
+    find_duplicate_review_ids,
+    read_upload_bounded,
+)
 from core.agents.response_generator import ApprovalTransitionError, VectorStoreError
 from core.agents.review_intelligence import ReviewIntelligenceGraph
 from core.attributes import AttributeCatalog
@@ -84,13 +115,34 @@ def _map_errors() -> Iterator[None]:
         ResponseNotFoundError,
         BrandVoiceNotFoundError,
         UnknownLocationError,
+        UploadNotFoundError,
     ) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except (JobNotCompletedError, ApprovalTransitionError, MissingAnalysisError) as exc:
+    except (
+        JobNotCompletedError,
+        ApprovalTransitionError,
+        MissingAnalysisError,
+        UploadAlreadyStartedError,
+    ) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except (NothingToRespondError, GBPReviewSourceError) as exc:
+    except InvalidResponseUploadError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "message": exc.reason,
+                "missing_columns": exc.missing_columns,
+                "row_errors": [err.model_dump() for err in exc.row_errors],
+                "template_url": TEMPLATE_URL,
+            },
+        ) from exc
+    except GBPReviewSourceError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    except Agent3GraphUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
         ) from exc
     except (VectorStoreError, LLMError) as exc:
         # Error type only: upstream messages can echo request content.
@@ -104,23 +156,153 @@ def _map_errors() -> Iterator[None]:
     "/jobs",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=ResponseJobCreated,
-    responses={**_ERRORS, 422: {"description": "No reviews left to respond to"}},
+    response_model_exclude_none=True,
+    responses={
+        **_ERRORS,
+        200: {
+            "model": ResponseJobCreated,
+            "description": "No new replies required; all reviews already have replies",
+        },
+    },
 )
 async def create_response_job(
     body: ResponseJobCreate,
     background_tasks: BackgroundTasks,
     session: DbSession,
     runtime: Runtime,
-) -> ResponseJobCreated:
+) -> ResponseJobCreated | JSONResponse:
     """Generate replies for a completed review-intelligence job, reusing its stored analysis.
 
-    Reviews whose reply is already Published are skipped.
+    Reviews whose reply is already Approved, Published, or reused with an existing successful
+    reply are skipped. If no reviews remain, returns 200 OK as a graceful no-op.
     """
     with _map_errors():
         job_id, accepted, skipped = await enqueue_response_job(
             background_tasks, session, runtime, body.review_intelligence_job_id
         )
+    if job_id is None:
+        payload = ResponseJobCreated(
+            job_id=None,
+            accepted=0,
+            skipped_published=skipped,
+            message="All reviews already have AI responses; no new replies were required.",
+        )
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content=payload.model_dump(mode="json", exclude_none=True),
+        )
     return ResponseJobCreated(job_id=job_id, accepted=accepted, skipped_published=skipped)
+
+
+_TEMPLATE_PATH = Path("data/samples/response_sample_input.xlsx")
+
+
+@router.get(
+    "/template",
+    responses={200: {"content": {_EXCEL_MEDIA_TYPE: {}}}},
+    response_class=FileResponse,
+)
+def download_template() -> FileResponse:
+    """Download the sample raw-review Excel template for Agent 4 uploads."""
+    if not _TEMPLATE_PATH.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Sample template not found"
+        )
+    return FileResponse(
+        path=_TEMPLATE_PATH,
+        media_type=_EXCEL_MEDIA_TYPE,
+        filename="response_sample_input.xlsx",
+    )
+
+
+@router.post(
+    "/uploads",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ResponseUploadCreated,
+    responses={
+        413: {"description": "Excel file exceeds 5 MB limit"},
+        415: {"description": "Only .xlsx files are supported"},
+        422: {"description": "Invalid workbook format or missing required columns"},
+    },
+)
+async def upload_response_workbook(
+    settings: Annotated[Settings, Depends(get_settings)],
+    session: DbSession,
+    file: Annotated[UploadFile, File(...)],
+) -> ResponseUploadCreated:
+    """Upload a `.xlsx` file, detect Agent 3 export vs raw reviews, and validate rows."""
+    try:
+        safe_filename = Path((file.filename or "").strip()).name
+        if Path(safe_filename).suffix.lower() != ".xlsx":
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Only .xlsx files are supported",
+            )
+        try:
+            content = await read_upload_bounded(file, MAX_EXCEL_BYTES)
+        except ExcelUploadTooLargeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=str(exc),
+            ) from exc
+    finally:
+        await file.close()
+
+    with _map_errors():
+        return await run_in_threadpool(
+            inspect_response_upload,
+            content,
+            safe_filename,
+            max_rows=settings.max_upload_rows,
+            session=session,
+        )
+
+
+@router.post(
+    "/uploads/{upload_id}/start",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ResponseUploadStartResponse,
+    responses=_ERRORS,
+)
+async def start_uploaded_response_job(
+    upload_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    session: DbSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    runtime: Runtime,
+    graph: Annotated[ReviewIntelligenceGraph | None, Depends(get_optional_graph)],
+    base_catalog: Annotated[AttributeCatalog, Depends(get_base_catalog)],
+    body: ResponseUploadStartRequest | None = None,
+) -> ResponseUploadStartResponse:
+    """Start Case A (`view` or `replies`) or Case B (Agent 3 only, or Agent 3 -> Agent 4)."""
+    options = body or ResponseUploadStartRequest()
+    with _map_errors():
+        return await start_response_upload(
+            upload_id,
+            background_tasks,
+            session,
+            settings,
+            runtime,
+            graph,
+            base_catalog,
+            mode=options.mode,
+            auto_generate_replies=options.auto_generate_replies,
+            demo=options.demo,
+        )
+
+
+@router.get(
+    "/uploads/{upload_id}",
+    response_model=ResponseUploadStatusResponse,
+    responses=_ERRORS,
+)
+def get_upload_status(
+    upload_id: uuid.UUID,
+    session: DbSession,
+) -> ResponseUploadStatusResponse:
+    """Poll orchestration status (and `response_job_id` once ready) for an uploaded workbook."""
+    with _map_errors():
+        return get_response_upload_status(session, upload_id)
 
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse, responses=_ERRORS)

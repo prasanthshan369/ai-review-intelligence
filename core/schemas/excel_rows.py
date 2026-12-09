@@ -18,6 +18,16 @@ SHEET1_COLUMNS = [
     "AI Analysis",
     "Processing Date",
 ]
+# Appended after the 13 PDF Sheet 1 columns so Agent 3 exports can feed Agent 4 directly.
+SHEET1_EXTRA_COLUMNS = [
+    "Brand Name",
+    "Review Text",
+    "Star Rating",
+    "GBP Location ID",
+    "Reviewer Name",
+    "Review Date",
+    "Business Description",
+]
 
 SHEET2_NAME = "Attribute-Level Sentiment"
 SHEET2_COLUMNS = [
@@ -52,6 +62,7 @@ class ReadResult(BaseModel):
 
     reviews: list[ReviewInput]
     errors: list[RowError] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ReviewSummaryRow(BaseModel):

@@ -19,16 +19,19 @@ from fastapi import (
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from api.db.review_repository import classify_reviews_for_upload
 from api.dependencies import get_base_catalog, get_db, get_graph, get_settings
 from api.schemas import JobCreated, JobResultsResponse, JobStatusResponse
 from api.services.demo import build_demo_review_graph, demo_input_name
 from api.services.review_intelligence_jobs import (
     JobNotCompletedError,
     JobNotFoundError,
+    build_upload_summary,
     enqueue_agent3_job,
     get_completed_job_excel,
     get_completed_job_results,
     get_job_status,
+    get_latest_completed_job,
 )
 from api.services.review_intelligence_uploads import (
     MAX_EXCEL_BYTES,
@@ -122,6 +125,9 @@ async def create_job_from_excel(
             detail=str(exc),
         ) from exc
 
+    classification = await run_in_threadpool(
+        classify_reviews_for_upload, session, read_result.reviews
+    )
     job_id = await enqueue_agent3_job(
         background_tasks,
         session,
@@ -135,6 +141,7 @@ async def create_job_from_excel(
         job_id=job_id,
         accepted=len(read_result.reviews),
         row_errors=read_result.errors,
+        summary=build_upload_summary(classification, failed_reviews=len(read_result.errors)),
     )
 
 
@@ -175,6 +182,17 @@ async def create_job_from_json(
     )
 
 
+@_routes.get("/jobs/latest", response_model=JobStatusResponse)
+def get_latest_job(
+    session: Annotated[Session, Depends(get_db)],
+) -> JobStatusResponse:
+    """Return the most recent completed Agent 3 job (404 when none exists)."""
+    with _map_job_lookup_errors():
+        job = get_latest_completed_job(session)
+    return JobStatusResponse.from_job(job)
+
+
+# Declared after `/jobs/latest` so the literal path is not parsed as a job UUID.
 @_routes.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job(
     job_id: uuid.UUID,

@@ -13,6 +13,19 @@ from core.schemas.response import MAX_RESPONSE_CHARS, ResponseOutput
 from core.schemas.review import ReviewInput
 
 
+class UploadSummary(BaseModel):
+    """Deduplication and processing breakdown for an uploaded review batch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total_reviews: int = Field(..., ge=0)
+    new_reviews: int = Field(..., ge=0)
+    already_processed: int = Field(..., ge=0)
+    updated_reviews: int = Field(..., ge=0)
+    failed_reviews: int = Field(..., ge=0)
+    reviews_sent_to_gemini: int = Field(..., ge=0)
+
+
 class JobCreated(BaseModel):
     """Response payload returned when an Agent 3 batch job is accepted."""
 
@@ -21,6 +34,7 @@ class JobCreated(BaseModel):
     job_id: uuid.UUID
     accepted: int = Field(..., ge=0)
     row_errors: list[RowError] = Field(default_factory=list)
+    summary: UploadSummary | None = None
 
 
 class JobStatusResponse(BaseModel):
@@ -163,13 +177,14 @@ class ResponseJobCreate(BaseModel):
 
 
 class ResponseJobCreated(BaseModel):
-    """Accepted Agent 4 job; reviews whose reply is already Published are skipped."""
+    """Accepted Agent 4 job, or a no-op when all reviews already have protected/reusable replies."""
 
     model_config = ConfigDict(extra="forbid")
 
-    job_id: uuid.UUID
+    job_id: uuid.UUID | None = None
     accepted: int = Field(..., ge=0)
     skipped_published: list[str] = Field(default_factory=list)
+    message: str | None = None
 
 
 class ResponseItem(ResponseOutput):
@@ -235,4 +250,54 @@ class ResponseEdit(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     generated_response: str = Field(..., min_length=1, max_length=MAX_RESPONSE_CHARS)
+
+
+class ResponseUploadCreated(BaseModel):
+    """Result of uploading and inspecting an Excel workbook for Agent 4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: uuid.UUID
+    detected_kind: Literal["agent3_export", "raw_reviews"]
+    format_version: str | None = None
+    review_count: int = Field(..., ge=0)
+    valid_count: int = Field(..., ge=0)
+    row_errors: list[RowError] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    summary: UploadSummary | None = None
+
+
+class ResponseUploadStartRequest(BaseModel):
+    """Options when starting a validated upload: Case A mode or Case B auto-chaining."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["view", "replies"] = "replies"
+    auto_generate_replies: bool = False
+    demo: bool = False
+
+
+class ResponseUploadStartResponse(BaseModel):
+    """Accepted job reference(s) after starting a validated Agent 4 upload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: uuid.UUID
+    detected_kind: Literal["agent3_export", "raw_reviews"]
+    review_intelligence_job_id: uuid.UUID | None = None
+    response_job_id: uuid.UUID | None = None
+
+
+class ResponseUploadStatusResponse(BaseModel):
+    """Live orchestration status for a two-step Agent 4 upload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: uuid.UUID
+    detected_kind: Literal["agent3_export", "raw_reviews"]
+    status: Literal["ready", "analyzing", "generating", "completed", "failed"]
+    review_intelligence_job_id: uuid.UUID | None = None
+    response_job_id: uuid.UUID | None = None
+    error: str | None = None
+    warnings: list[str] = Field(default_factory=list)
 

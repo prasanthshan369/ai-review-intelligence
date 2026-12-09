@@ -8,7 +8,10 @@ edited reply, and the publisher call. Persisting the returned output is the call
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
-from core.agents.response_generator.errors import ApprovalTransitionError
+from core.agents.response_generator.errors import (
+    ApprovalTransitionError,
+    ResponseNotStoredError,
+)
 from core.agents.response_generator.uniqueness import (
     BatchMemory,
     UniquenessChecker,
@@ -27,6 +30,7 @@ from core.schemas import (
     PublishResult,
     ResponseOutput,
     ResponseRequest,
+    ReviewInput,
     RowStatus,
     StoredResponse,
     UniquenessCheck,
@@ -180,18 +184,27 @@ class ResponseApprovalActions:
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
         self._store = store
+        self._embedder = embedder
         self._checker = UniquenessChecker(embedder, store, settings.response_similarity_threshold)
         self._publisher = publisher
         self._now = now
 
-    async def approve(self, output: ResponseOutput) -> ResponseOutput:
+    async def approve(
+        self, output: ResponseOutput, *, review: ReviewInput | None = None
+    ) -> ResponseOutput:
         approved = approve(output, now=self._now())
-        await self._sync(approved)
+        await self._sync(approved, review=review)
         return approved
 
-    async def reject(self, output: ResponseOutput, *, reason: str | None) -> ResponseOutput:
+    async def reject(
+        self,
+        output: ResponseOutput,
+        *,
+        reason: str | None,
+        review: ReviewInput | None = None,
+    ) -> ResponseOutput:
         rejected = reject(output, reason=reason, now=self._now())
-        await self._sync(rejected)
+        await self._sync(rejected, review=review)
         return rejected
 
     async def edit(
@@ -250,7 +263,33 @@ class ResponseApprovalActions:
                 synced += 1
         return synced
 
-    async def _sync(self, output: ResponseOutput) -> None:
+    async def _sync(self, output: ResponseOutput, *, review: ReviewInput | None = None) -> None:
         if output.response_id is None:
             raise ApprovalTransitionError("Response has no stored reply to sync")
-        await self._store.set_approval_status(output.response_id, output.approval_status)
+        if review is not None:
+            await self._store.ensure_collection()
+        try:
+            await self._store.set_approval_status(output.response_id, output.approval_status)
+        except ResponseNotStoredError:
+            if review is None:
+                raise
+            await self._restore_and_sync(output, review)
+
+    async def _restore_and_sync(self, output: ResponseOutput, review: ReviewInput) -> None:
+        """Recreate a missing Qdrant point from persisted response + review metadata."""
+        if output.response_id is None or output.reply is None:
+            raise ApprovalTransitionError("Response has no stored reply to restore")
+        vectors = await self._embedder.embed([output.reply.generated_response])
+        await self._store.ensure_collection()
+        stored = StoredResponse(
+            response_id=output.response_id,
+            review_id=review.review_id,
+            brand_name=review.brand_name,
+            business_name=review.business_name,
+            gbp_location_id=review.gbp_location_id,
+            approval_status=output.approval_status,
+            generated_response=output.reply.generated_response,
+            response_language=output.reply.response_language,
+            created_at=output.processing_date,
+        )
+        await self._store.upsert(stored, vectors[0])

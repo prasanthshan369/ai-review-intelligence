@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import IO
 
 import openpyxl  # type: ignore[import-untyped]
+from openpyxl.packaging.custom import StringProperty  # type: ignore[import-untyped]
 
 from core.excel.sheets import resolve_output_target, write_sheet
 from core.reviews import index_reviews_by_id
@@ -11,6 +12,7 @@ from core.schemas.analysis import AttributeSentiment
 from core.schemas.enums import RowStatus
 from core.schemas.excel_rows import (
     SHEET1_COLUMNS,
+    SHEET1_EXTRA_COLUMNS,
     SHEET1_NAME,
     SHEET2_COLUMNS,
     SHEET2_NAME,
@@ -19,6 +21,10 @@ from core.schemas.excel_rows import (
 )
 from core.schemas.output import Agent3Output, BatchAnalysisResponse
 from core.schemas.review import ReviewInput
+
+AGENT3_EXPORT_FORMAT = "review_intelligence_export"
+AGENT3_EXPORT_VERSION = "2"
+_SHEET1_EXPORT_COLUMNS = [*SHEET1_COLUMNS, *SHEET1_EXTRA_COLUMNS]
 
 
 def _format_processing_date(dt: datetime) -> str:
@@ -111,7 +117,19 @@ def _build_sheet_rows(
             raise ValueError(f"Missing ReviewInput for review_id: {result.review_id}")
 
         summary_dict = _build_summary_row(result, matched_review).model_dump(by_alias=True)
-        sheet1_rows.append([summary_dict[col] for col in SHEET1_COLUMNS])
+        row_values: list[object] = [summary_dict[col] for col in SHEET1_COLUMNS]
+        row_values.extend(
+            [
+                matched_review.brand_name,
+                matched_review.review_text,
+                matched_review.star_rating,
+                matched_review.gbp_location_id,
+                matched_review.reviewer_name,
+                matched_review.review_date,
+                matched_review.business_description,
+            ]
+        )
+        sheet1_rows.append(row_values)
 
         if result.status != RowStatus.Success:
             continue
@@ -143,10 +161,17 @@ def write_agent3_excel(
     try:
         sheet1 = workbook.active
         sheet1.title = SHEET1_NAME
-        write_sheet(sheet1, SHEET1_COLUMNS, sheet1_rows)
+        write_sheet(sheet1, _SHEET1_EXPORT_COLUMNS, sheet1_rows)
 
         sheet2 = workbook.create_sheet(title=SHEET2_NAME)
         write_sheet(sheet2, SHEET2_COLUMNS, sheet2_rows)
+
+        workbook.custom_doc_props.append(
+            StringProperty(name="ari_format", value=AGENT3_EXPORT_FORMAT)
+        )
+        workbook.custom_doc_props.append(
+            StringProperty(name="ari_format_version", value=AGENT3_EXPORT_VERSION)
+        )
 
         workbook.save(target)
     finally:

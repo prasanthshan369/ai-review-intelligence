@@ -16,6 +16,7 @@ from api.db.mappers import (
 from api.db.models import (
     AttributeSentimentRecord,
     Brand,
+    JobReview,
     Review,
     ReviewAnalysisRecord,
     Store,
@@ -86,6 +87,40 @@ def _load_attributes_by_review(
     return attrs_by_review
 
 
+def record_job_reviews(
+    session: Session,
+    job_id: uuid.UUID,
+    review_dispositions: Mapping[str, str],
+) -> None:
+    """Persist `(job_id, review_id, disposition)` associations without overwriting other jobs."""
+    if not review_dispositions:
+        return
+    existing = {
+        rec.review_id: rec
+        for rec in session.scalars(
+            select(JobReview).where(
+                JobReview.job_id == job_id,
+                JobReview.review_id.in_(list(review_dispositions.keys())),
+            )
+        )
+    }
+    for review_id, disposition in review_dispositions.items():
+        rec = existing.get(review_id)
+        if rec is None:
+            session.add(JobReview(job_id=job_id, review_id=review_id, disposition=disposition))
+        else:
+            rec.disposition = disposition
+    session.flush()
+
+
+def load_job_dispositions(session: Session, job_id: uuid.UUID) -> dict[str, str]:
+    """Return `{review_id: disposition}` for a job from `job_reviews`."""
+    rows = session.execute(
+        select(JobReview.review_id, JobReview.disposition).where(JobReview.job_id == job_id)
+    ).all()
+    return {review_id: disposition for review_id, disposition in rows}
+
+
 def save_agent3_results(
     session: Session,
     job_id: uuid.UUID,
@@ -108,6 +143,18 @@ def save_agent3_results(
     target_ids = [result.review_id for result in batch.results]
     _delete_existing_batch_records(session, target_ids)
     _insert_batch_records(session, job_id, reviews_by_id, batch)
+
+    # Record job_reviews for any rows not already recorded (e.g. direct/legacy callers).
+    existing_dispositions = load_job_dispositions(session, job_id)
+    missing_dispositions: dict[str, str] = {}
+    for result in batch.results:
+        if result.review_id not in existing_dispositions:
+            missing_dispositions[result.review_id] = (
+                "new" if result.status == RowStatus.Success else "failed"
+            )
+        elif result.status != RowStatus.Success:
+            missing_dispositions[result.review_id] = "failed"
+    record_job_reviews(session, job_id, missing_dispositions)
     session.flush()
 
 
@@ -122,12 +169,24 @@ def load_batch_for_export(
 
     rows = session.execute(
         select(ReviewAnalysisRecord, Review, Store, Brand)
+        .join(JobReview, JobReview.review_id == ReviewAnalysisRecord.review_id)
         .join(Review, ReviewAnalysisRecord.review_id == Review.review_id)
         .join(Store, Review.store_id == Store.id)
         .join(Brand, Store.brand_id == Brand.id)
-        .where(ReviewAnalysisRecord.job_id == job_id)
+        .where(JobReview.job_id == job_id)
         .order_by(ReviewAnalysisRecord.processed_at, ReviewAnalysisRecord.review_id)
     ).all()
+
+    if not rows:
+        # Fallback for legacy jobs created before job_reviews existed.
+        rows = session.execute(
+            select(ReviewAnalysisRecord, Review, Store, Brand)
+            .join(Review, ReviewAnalysisRecord.review_id == Review.review_id)
+            .join(Store, Review.store_id == Store.id)
+            .join(Brand, Store.brand_id == Brand.id)
+            .where(ReviewAnalysisRecord.job_id == job_id)
+            .order_by(ReviewAnalysisRecord.processed_at, ReviewAnalysisRecord.review_id)
+        ).all()
 
     if not rows:
         return [], reconstruct_batch_response(
