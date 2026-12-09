@@ -64,6 +64,21 @@ flowchart LR
 
 ---
 
+## Screenshots
+
+| Step | Screenshot |
+| --- | --- |
+| Upload and format detection | [01-upload-detection.png](docs/screenshots/01-upload-detection.png) |
+| Agent 3 results dashboard | [02-agent3-results.png](docs/screenshots/02-agent3-results.png) |
+| Agent 3 Excel output | [03-agent3-excel-output.png](docs/screenshots/03-agent3-excel-output.png) |
+| Agent 4 replies and human approval | [04-agent4-replies-approvals.png](docs/screenshots/04-agent4-replies-approvals.png) |
+| Brand voice settings | [05-brand-voice.png](docs/screenshots/05-brand-voice.png) |
+| Publish (**Mock**, no real Google call) | [06-mock-publish.png](docs/screenshots/06-mock-publish.png) |
+
+See [docs/screenshots/README.md](docs/screenshots/README.md) for what each image shows.
+
+---
+
 ## Folder Structure & Key Components
 
 ```text
