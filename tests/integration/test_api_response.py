@@ -372,3 +372,49 @@ def test_sample_data_demo_flow_never_uses_live_models(db_url: str, tmp_path: Pat
         json={"generated_response": "Thank you for visiting Demo Cafe, glad you enjoyed it."},
     )
     assert edited.status_code == 200, edited.text
+
+
+def test_zero_eligible_reviews_returns_graceful_noop(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """When all reviews are Approved/Published, POST /response/jobs is a 200 no-op."""
+    from scripts.make_sample_input import build_sample_workbook
+
+    rows = [
+        [
+            "NOOP-1", "loc_demo", "Demo Cafe", "Demo Cafe", "Restaurant / Hotel",
+            "Great coffee and friendly staff.", 5, "Asha", None, None,
+        ],
+    ]
+    workbook = tmp_path / "noop.xlsx"
+    build_sample_workbook(workbook, rows)
+    upload = client.post(
+        "/review-intelligence/jobs/excel",
+        files={"file": ("noop.xlsx", workbook.read_bytes(), _XLSX_TYPE)},
+        data={"demo": "true"},
+    )
+    assert upload.status_code == 202, upload.text
+    source_id = upload.json()["job_id"]
+
+    first = client.post("/response/jobs", json={"review_intelligence_job_id": source_id})
+    assert first.status_code == 202, first.text
+    first_job_id = first.json()["job_id"]
+    items = client.get("/response/responses", params={"job_id": first_job_id}).json()
+    assert len(items) == 1
+    original_reply = items[0]["generated_response"]
+
+    approved = client.post(f"/response/responses/{items[0]['id']}/approve")
+    assert approved.status_code == 200, approved.text
+
+    second = client.post("/response/jobs", json={"review_intelligence_job_id": source_id})
+    assert second.status_code == 200, second.text
+    body = second.json()
+    assert body["accepted"] == 0
+    assert body["skipped_published"] == ["NOOP-1"]
+    assert "job_id" not in body
+    assert "no new replies were required" in body["message"].lower()
+
+    # Approved reply remains untouched.
+    after = client.get(f"/response/responses/{items[0]['id']}").json()
+    assert after["approval_status"] == "Approved"
+    assert after["generated_response"] == original_reply

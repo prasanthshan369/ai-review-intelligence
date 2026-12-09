@@ -1,4 +1,4 @@
-"""Write data/samples/response_sample_input.xlsx: the 9 PDF Agent 4 input columns, 12 reviews."""
+"""Write data/samples/response_sample_input.xlsx: 9 PDF input columns, 9 multi-category reviews."""
 
 from datetime import date
 from pathlib import Path
@@ -19,29 +19,25 @@ HEADERS = [
     "Review Date",
 ]
 
-_CAFE = "ABC Cafe"
-_CAFE_CATEGORY = "Restaurant / Hotel"
 _REVIEW_DATE = date(2026, 12, 7)
-_ANNA_NAGAR = ("locations/abc-cafe-anna-nagar", "ABC Cafe - Anna Nagar")
-_ADYAR = ("locations/abc-cafe-adyar", "ABC Cafe - Adyar")
-_BANK = "ABC Bank"
-_BANK_STORE = ("locations/abc-bank-tnagar", "ABC Bank - T Nagar")
 
 
-def _cafe(
+def _row(
     review_id: str,
-    store: tuple[str | None, str],
+    location_id: str | None,
+    business_name: str,
+    brand_name: str,
+    category: str,
     text: str,
     stars: int,
     reviewer: str,
 ) -> list[object]:
-    location_id, business_name = store
     return [
         review_id,
         location_id,
         business_name,
-        _CAFE,
-        _CAFE_CATEGORY,
+        brand_name,
+        category,
         text,
         stars,
         reviewer,
@@ -50,64 +46,95 @@ def _cafe(
 
 
 SAMPLE_ROWS: list[list[object]] = [
-    # PDF Agent 4 section A: five short, similar reviews that must get distinct replies.
-    _cafe("R201", _ANNA_NAGAR, "Good", 4, "Priya"),
-    _cafe("R202", _ANNA_NAGAR, "Excellent", 5, "Arun"),
-    _cafe("R203", _ADYAR, "Good Staff", 5, "Divya"),
-    _cafe("R204", _ADYAR, "Nice Service", 4, "Rahul"),
-    _cafe("R205", _ANNA_NAGAR, "Very Good Experience", 5, "Sneha"),
-    [
-        "B101",
-        _BANK_STORE[0],
-        _BANK_STORE[1],
-        _BANK,
-        "Banking / Financial Services",
-        "You charged me twice for the same transaction. Refund now or I'm going to consumer court!",
-        1,
-        "Vikram",
-        _REVIEW_DATE,
-    ],
-    _cafe(
-        "R206",
-        _ADYAR,
-        "காபி ரொம்ப மோசமா இருந்துச்சு, சர்வீஸ் ரொம்ப லேட்",
-        2,
+    _row(
+        "R101",
+        "locations/urban-bistro-anna-nagar",
+        "Urban Bistro - Anna Nagar",
+        "Urban Bistro",
+        "Restaurant / Hotel",
+        "Fresh food, warm staff, and quick table service.",
+        5,
+        "Priya",
+    ),
+    _row(
+        "R102",
+        "locations/urban-bistro-adyar",
+        "Urban Bistro - Adyar",
+        "Urban Bistro",
+        "Restaurant / Hotel",
+        "Great taste, though waiting time was 25 minutes.",
+        4,
+        "Arun",
+    ),
+    _row(
+        "R103",
+        "locations/urban-bistro-adyar",
+        "Urban Bistro - Adyar",
+        "Urban Bistro",
+        "Restaurant / Hotel",
+        "சாப்பாடு சுவையாக இருந்தது, ஆனால் சர்வீஸ் கொஞ்சம் தாமதம்.",
+        4,
         "Meena",
     ),
-    _cafe(
-        "R207",
-        _ANNA_NAGAR,
-        "WORST SERVICE EVER. WAITED ONE HOUR AND NOBODY CARED!!!",
-        1,
+    _row(
+        "R104",
+        "locations/carepoint-tnagar",
+        "CarePoint Clinic - T Nagar",
+        "CarePoint Clinic",
+        "Hospital / Healthcare",
+        "Doctor explained clearly, but the reception wait was long.",
+        3,
+        "Divya",
+    ),
+    _row(
+        "R105",
+        "locations/carepoint-tnagar",
+        "CarePoint Clinic - T Nagar",
+        "CarePoint Clinic",
+        "Hospital / Healthcare",
+        "Clean clinic and polite nurses during my check-up.",
+        5,
         "Karthik",
     ),
-    _cafe(
-        "R208",
-        _ADYAR,
-        "My order was wrong and cold. I want a full refund for this order.",
+    _row(
+        "R106",
+        "locations/brightmart-velachery",
+        "BrightMart - Velachery",
+        "BrightMart",
+        "Retail / Shopping",
+        "Decent selection, average pricing, nothing special.",
+        3,
+        "Rahul",
+    ),
+    _row(
+        "R107",
+        "locations/brightmart-velachery",
+        "BrightMart - Velachery",
+        "BrightMart",
+        "Retail / Shopping",
+        "Wrong item billed at checkout and nobody resolved it.",
         2,
-        "Lakshmi",
+        "Sneha",
     ),
-    _cafe(
-        "R209",
-        _ANNA_NAGAR,
-        "Got food poisoning after eating the chicken sandwich, had to see a doctor.",
+    _row(
+        "R108",
+        "locations/metrobank-omr",
+        "MetroBank - OMR",
+        "MetroBank",
+        "Banking / Financial Services",
+        "Charged twice for one transfer. Refund now or I go to consumer court!",
         1,
-        "Suresh",
+        "Vikram",
     ),
-    _cafe(
-        "R210",
-        _ADYAR,
-        "Useless idiots at the counter, total rubbish place.",
+    # Blank GBP Location ID: store-level uniqueness check is skipped for this row.
+    _row(
+        "R109",
+        None,
+        "AutoHub - Guindy",
+        "AutoHub",
+        "Automobile / Service Center",
+        "Delayed delivery and rude counter staff, call me on 98765 43210.",
         1,
-        "Ravi",
-    ),
-    # Blank GBP Location ID: the store-level uniqueness check is skipped for this row.
-    _cafe(
-        "R211",
-        (None, "ABC Cafe - Anna Nagar"),
-        "Manager promised a callback, call me on 98765 43210 about my complaint.",
-        2,
         "Anitha",
     ),
 ]

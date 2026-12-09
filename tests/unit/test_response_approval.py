@@ -305,3 +305,90 @@ def test_embedder_dimension_mismatch_rejected() -> None:
             await deps.close()
 
     asyncio.run(_main())
+
+
+def test_approve_recovers_missing_qdrant_point_when_review_provided() -> None:
+    async def _test(actions: ResponseApprovalActions, deps: Any) -> None:
+        rev = request("R201", "Good Staff").review
+        approved = await actions.approve(_output(), review=rev)
+        assert approved.approval_status == ApprovalStatus.Approved
+
+        stored = await deps.store.retrieve(RESPONSE_ID)
+        assert stored is not None
+        assert stored.response_id == RESPONSE_ID
+        assert stored.review_id == "R201"
+        assert stored.brand_name == rev.brand_name
+        assert stored.business_name == rev.business_name
+        assert stored.gbp_location_id == rev.gbp_location_id
+        assert stored.approval_status == ApprovalStatus.Approved
+        assert stored.generated_response == "Thank you for the kind words about our staff!"
+        assert stored.response_language == "en"
+
+    _run_actions(_test)
+
+
+def test_reject_recovers_missing_qdrant_point_when_review_provided() -> None:
+    async def _test(actions: ResponseApprovalActions, deps: Any) -> None:
+        rev = request("R201", "Good Staff").review
+        rejected = await actions.reject(_output(), reason="Too generic", review=rev)
+        assert rejected.approval_status == ApprovalStatus.Rejected
+        assert rejected.rejection_reason == "Too generic"
+
+        stored = await deps.store.retrieve(RESPONSE_ID)
+        assert stored is not None
+        assert stored.approval_status == ApprovalStatus.Rejected
+
+    _run_actions(_test)
+
+
+def test_recovery_preserves_approved_and_published_protections() -> None:
+    async def _test(actions: ResponseApprovalActions, deps: Any) -> None:
+        rev = request("R201", "Good Staff").review
+        with pytest.raises(ApprovalTransitionError):
+            await actions.approve(_output(approval_status=ApprovalStatus.Approved), review=rev)
+        with pytest.raises(ApprovalTransitionError):
+            await actions.reject(_published(), reason="nope", review=rev)
+        assert await deps.store.retrieve(RESPONSE_ID) is None
+
+    _run_actions(_test)
+
+
+def test_recovery_propagates_embedding_and_qdrant_errors() -> None:
+    from core.agents.response_generator import VectorStoreError
+    from core.llm import LLMRateLimitError
+
+    class _FailingEmbedder(FakeEmbedder):
+        async def embed(self, texts: Any) -> list[list[float]]:
+            raise LLMRateLimitError("embedder down")
+
+    async def _main() -> None:
+        deps = dependencies(ScriptedLLM(lambda prompt: reply("unused")))
+        rev = request("R201", "Good Staff").review
+        try:
+            await deps.store.ensure_collection()
+            actions_bad_embed = ResponseApprovalActions(
+                store=deps.store,
+                embedder=_FailingEmbedder(deps.store.dimensions),
+                publisher=MockGBPPublisher(),
+                settings=settings(),
+            )
+            with pytest.raises(LLMRateLimitError):
+                await actions_bad_embed.approve(_output(), review=rev)
+            assert await deps.store.retrieve(RESPONSE_ID) is None
+
+            async def _fail_upsert(*_args: object, **_kwargs: object) -> None:
+                raise VectorStoreError("qdrant write failed")
+
+            deps.store.upsert = _fail_upsert  # type: ignore[method-assign]
+            actions_bad_upsert = ResponseApprovalActions(
+                store=deps.store,
+                embedder=deps.embedder,
+                publisher=MockGBPPublisher(),
+                settings=settings(),
+            )
+            with pytest.raises(VectorStoreError):
+                await actions_bad_upsert.reject(_output(), reason="x", review=rev)
+        finally:
+            await deps.close()
+
+    asyncio.run(_main())

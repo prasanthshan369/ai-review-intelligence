@@ -16,6 +16,7 @@ from core.excel import read_reviews_excel
 from core.llm import LLMRateLimitError
 from core.schemas import (
     SHEET1_COLUMNS,
+    SHEET1_EXTRA_COLUMNS,
     SHEET1_NAME,
     SHEET2_COLUMNS,
     SHEET2_NAME,
@@ -157,7 +158,9 @@ def test_run_excel_with_fake_llm_produces_two_exact_sheets_and_prints_counts(
         assert wb.sheetnames == [SHEET1_NAME, SHEET2_NAME]
         ws1 = wb[SHEET1_NAME]
         ws2 = wb[SHEET2_NAME]
-        assert [cell.value for cell in ws1[1]] == SHEET1_COLUMNS
+        headers = [cell.value for cell in ws1[1]]
+        assert headers[:13] == SHEET1_COLUMNS
+        assert headers == [*SHEET1_COLUMNS, *SHEET1_EXTRA_COLUMNS]
         assert [cell.value for cell in ws2[1]] == SHEET2_COLUMNS
         assert ws1.max_row == 11  # header + 10 reviews
         assert ws2.max_row == 10  # header + 9 attributed rows ("ok" has 0 attributes)

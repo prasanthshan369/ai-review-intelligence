@@ -55,7 +55,7 @@ This guide covers deploying **ProManage AI Review Intelligence (Agent 3 + Agent 
 ### C. Vercel Frontend (`web/`)
 1. Import the GitHub repository in Vercel.
 2. Set **Root Directory** to `web`.
-3. Framework Preset: `Vite` (`npm run build`, output `dist`). `web/vercel.json` handles React Router SPA rewrites while preserving `/samples/sample_reviews.xlsx`.
+3. Framework Preset: `Vite` (`npm run build`, output `dist`). `web/vercel.json` handles React Router SPA rewrites.
 4. Add Environment Variable:
    - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (no trailing slash)
    - Optional `VITE_SHOW_API_STATUS=true` to show the green "API ok" header badge during the demo (default off; a "Service unavailable" indicator always appears when the API is down)
@@ -68,6 +68,6 @@ This guide covers deploying **ProManage AI Review Intelligence (Agent 3 + Agent 
 1. Open the Vercel URL -> the header shows no status while healthy (or `API ok` if `VITE_SHOW_API_STATUS=true`).
 2. Enter an invalid passcode -> verify `401` error message; enter the valid `DEMO_ACCESS_TOKEN` -> verify the dashboard unlocks.
 3. Reload the browser and open `/responses` or `/brands` directly -> verify SPA routing works and the 7-day JWT stays signed in without re-prompting.
-4. Click **Try with sample data**: the bundled 10-review workbook (`/samples/sample_reviews.xlsx`) is uploaded with `demo=true`, so the analysis, the replies generated from it and edits to those replies run on **simulated AI** (fake LLM + fake embeddings) and use no Gemini quota, even with `LLM_MODE=gemini`. Results and Replies pages show "Demo data: simulated AI results, no live model". Then click **Generate replies**, approve/edit/mock-publish on `/responses`, and download the `.xlsx` exports.
+4. Click **Try with sample data**: the shared 9-review sample workbook (`GET /response/template`, served from `data/samples/response_sample_input.xlsx`) is uploaded with `demo=true`, so the analysis, the replies generated from it and edits to those replies run on **simulated AI** (fake LLM + fake embeddings) and use no Gemini quota, even with `LLM_MODE=gemini`. Results and Replies pages show "Demo data: simulated AI results, no live model". Then click **Generate replies**, approve/edit/mock-publish on `/responses`, and download the `.xlsx` exports.
 5. Upload your own `.xlsx` (or the downloaded sample) normally to exercise the live model: normal uploads use the configured `GEMINI_MODEL`.
 6. Click **Log out** -> verify the passcode gate returns and protected routes require re-authentication.

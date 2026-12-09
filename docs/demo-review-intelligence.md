@@ -90,6 +90,13 @@ Open `http://127.0.0.1:8000/docs` in the browser.
 
 ---
 
+## Part (c): Unified UI Demo Scenario (Agent 3 Alone)
+1. Open `/` (**Upload & Analyse**), drop a raw review `.xlsx` file (`Raw Review Excel Detected`).
+2. Leave **Automatically generate replies after Agent 3 completes** **OFF** (default).
+3. Click **Start Analysis** -> navigates to `/results/:jobId`, displays charts/evidence, and **Download Excel** exports the 2-sheet v2 workbook.
+
+---
+
 ## Verification Note
 - Full offline backend check passes (`pytest -q`: `726 passed, 33 deselected`, covering Agent 3 + Agent 4 unit and fake-mode integration suites, including `tests/unit/test_run_agent3_excel.py` and `tests/unit/test_api_validation.py`).
 - Live Gemini tests (`13` `@pytest.mark.live` tests total across Agent 3 & Agent 4) and earlier CLI runs passed on `gemini-3.5-flash-lite` (incl. a 7-review end-to-end live run on 2026-12-08 captured in [COMPLIANCE_AUDIT.md](implementation/COMPLIANCE_AUDIT.md)); default `gemini-3.8-flash` hit instant `429` quota exhaustion on test keys and remains `Not live-tested`.

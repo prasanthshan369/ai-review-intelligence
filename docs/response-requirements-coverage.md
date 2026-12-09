@@ -38,6 +38,7 @@ Status labels: `Implemented`, `Mock`, `Partial`, `Pending`, `Not live-tested`.
 | Input: Review ID, GBP Location ID, Business Name, Brand Name, Business Category, Review Text, Star Rating, Reviewer Name (optional), Review Date | Implemented | `read_reviews_excel` (shared with Agent 3); sample `data/samples/response_sample_input.xlsx` | `tests/unit/test_run_response_excel.py::test_sample_workbook_has_pdf_input_columns` |
 | Output: the 11 columns in PDF order | Implemented | `RESPONSE_OUTPUT_COLUMNS`, `core/excel/response_writer.py` | `tests/unit/test_response_excel_writer.py::test_columns_match_pdf_exactly_and_sheet_names` |
 | Extra `Review Notes` sheet (not a PDF column set) | Implemented | `NOTES_COLUMNS` | `tests/unit/test_response_excel_writer.py::test_flagged_row_and_notes` |
+| **Extra feature (not PDF)**: Standalone Agent 4 Excel upload (Case A: v2 Agent 3 export reuse; Case B: raw reviews -> Agent 3 -> Agent 4) + `/response/template` | Implemented (DB tests `@pytest.mark.db` require PostgreSQL) | `core/excel/workbook_detection.py`, `core/excel/agent3_export_reader.py`, `api/services/response_uploads.py`, `POST /response/uploads`, `POST /response/uploads/{id}/start`, `GET /response/uploads/{id}`, `UnifiedUploadCard.tsx` | `tests/unit/test_workbook_detection.py`, `tests/unit/test_agent3_export_reader.py`, `tests/unit/test_response_uploads_service.py`, `tests/integration/test_response_upload_api.py`, `UploadForm.test.tsx` |
 
 ## 3. Section A — uniqueness example (Good / Excellent / Good Staff / Nice Service / Very Good Experience)
 

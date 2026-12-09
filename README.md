@@ -4,7 +4,7 @@ Review intelligence and auto-response system for Google Business Profile (GBP) r
 
 - **Agent 3 (Review Intelligence)**: **Implemented** — two-level review & attribute sentiment analysis (LangGraph + Google Gemini structured JSON), deterministic verbatim evidence validation, batch importance aggregation, 2-sheet Excel import/export, PostgreSQL persistence, FastAPI endpoints, and a React + TypeScript dashboard.
 - **Fake LLM Mode (`LLM_MODE=fake`)**: **Mock (dev/UI testing only)** — swaps Gemini for deterministic keyword/star-rating heuristics in `api/` so you can exercise the UI without API quota.
-- **Agent 4 (Review Response Intelligence)**: **Implemented** — contextual reply generation (Gemini), embedding uniqueness engine (Qdrant, brand + store + batch), rule + LLM guardrails, human approval workflow (approve / reject / edit), PostgreSQL persistence, `/response/` API, Excel output and CLI. GBP publishing is **Mock** (no GBP API access). Live Gemini validated on a 2-review CLI run only; larger live batches are `Not live-tested`. Approval UI screens are **Implemented** in `web/` (browser-checked in fake mode).
+- **Agent 4 (Review Response Intelligence)**: **Implemented** — contextual reply generation (Gemini), embedding uniqueness engine (Qdrant, brand + store + batch), rule + LLM guardrails, human approval workflow (approve / reject / edit), PostgreSQL persistence, `/response/` API (including unified `/` upload detection for Agent 3 v2 exports & raw reviews with optional auto-chain), Excel output and CLI. GBP publishing is **Mock** (no GBP API access). Live Gemini validated on a 2-review CLI run only; larger live batches are `Not live-tested`. Approval UI screens are **Implemented** in `web/` (browser-checked in fake mode).
 
 ---
 
@@ -70,12 +70,11 @@ ai-review-intelligence/
 │   └── db/                       # session.py, models.py, mappers.py, schema_check.py, *_repository.py
 ├── web/                          # React 19 + TypeScript + Vite + Tailwind v4 dashboard
 │   ├── openapi.json              # Exported FastAPI OpenAPI schema
-│   ├── public/samples/           # sample_reviews.xlsx (downloadable in Upload HowItWorks card)
 │   └── src/
 │       ├── app/                  # Router, AppLayout, HealthBadge, ThemeToggle, ThemeProvider, providers
 │       ├── features/             # upload/, jobs/, results/, brands/, approvals/ (Approval Queue + Publishing History)
 │       └── shared/               # Axios client, error normalizer, schema.d.ts, reviewIntelligence.ts, responses.ts, UI primitives
-├── migrations/                   # Alembic config & 0001_initial_schema.py, 0002_agent4_responses.py
+├── migrations/                   # Alembic config & 0001_initial_schema.py, 0002_agent4_responses.py, 0003_idempotent_reviews.py
 ├── scripts/                      # sample builders, run_review_intelligence_excel.py, run_response_excel.py, export_openapi.py, postgres-init/
 ├── data/
 │   ├── samples/                  # agent3_sample_input.xlsx, spice_garden_ui_test.xlsx, response_sample_input.xlsx, brand_voices.json, mock_gbp_reviews.json
@@ -145,7 +144,7 @@ Copy `.env.example` to `.env` at the repository root:
 | `TEST_DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/gbp_review_intelligence_test` | Dedicated PostgreSQL database URL used by `pytest -m db` |
 | `LOG_LEVEL` | `INFO` | Root Python log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
-Optional frontend config (`web/.env.example`): `VITE_API_BASE_URL=/api` (used by Vite dev proxy to forward `/api/*` to `http://localhost:8000`); "Try with sample data" on the Upload page sends the bundled `web/public/samples/sample_reviews.xlsx` with `demo=true`: that job and its replies run on simulated AI (fake LLM + fake embeddings, no Gemini calls, labelled "Demo data: simulated AI results, no live model"); normal uploads use the configured model. `VITE_SHOW_API_STATUS=true` shows the green "API ok" header badge for demos (default off: the header only shows a "Service unavailable/degraded" indicator with retry when the API or database is down).
+Optional frontend config (`web/.env.example`): `VITE_API_BASE_URL=/api` (used by Vite dev proxy to forward `/api/*` to `http://localhost:8000`); "Try with sample data" on the Upload page fetches the sample workbook from `GET /response/template` (backed by `data/samples/response_sample_input.xlsx`) and starts a job with `demo=true`: that job and its replies run on simulated AI (fake LLM + fake embeddings, no Gemini calls, labelled "Demo data: simulated AI results, no live model"); normal uploads use the configured model. `VITE_SHOW_API_STATUS=true` shows the green "API ok" header badge for demos (default off: the header only shows a "Service unavailable/degraded" indicator with retry when the API or database is down).
 
 ---
 
@@ -253,7 +252,7 @@ npm run dev
 Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhost:8000`.
 
 **Frontend Pages**:
-- `/` (`UploadPage`): drag-and-drop `.xlsx` upload, **How it works** 3-step guide + downloadable sample (`sample_reviews.xlsx`), transient accepted/skipped rows table, and `?job=<id>` status polling.
+- `/` (`UploadPage`): unified drag-and-drop `.xlsx` upload (auto-detecting Agent 3 v2 exports vs raw reviews, with idempotent deduplication summary and optional auto-reply chaining), **How it works** 3-step guide + downloadable sample (`GET /response/template`), and progress tracking.
 - `/results/:jobId` (`ResultsPage`): summary KPI cards, sentiment donut, top attributes stacked bar chart, recurring strengths/issues, searchable/filterable review table, `<mark>` evidence + `Not mentioned` drawer (`EvidenceDrawer`), `.xlsx` export, and primary **Generate replies** CTA.
 - `/responses` (`ResponsesPage`): Agent 4 dashboard summary tiles, **Approval queue** (`Pending` / `Flagged` / `Approved` / `Rejected` / `All`), detail drawer (`Edit & approve`, `Approve`, `Reject`, `Publish (Mock)`), **Publishing history** tab with demo banner, and `responses_<job_id>.xlsx` export.
 - `/brands` (`BrandSettingsPage`): debounced brand selector, indented category attribute tree, and custom attribute creation (`BrandVoice` stays configured via `PUT /response/brand-voices` or CLI JSON).
@@ -264,10 +263,10 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 
 ### Backend Checks (Latest Observed Offline Suite)
 ```bash
-# 1. Offline suite (726 passed, 33 deselected: skips @pytest.mark.live and @pytest.mark.db via pyproject.toml)
+# 1. Offline suite (784 passed, 44 deselected: skips @pytest.mark.live and @pytest.mark.db via pyproject.toml)
 .venv/bin/pytest -q
 
-# 2. Static type checking & linting (103 source files clean)
+# 2. Static type checking & linting (110 source files clean)
 .venv/bin/mypy core api
 .venv/bin/ruff check .
 
@@ -284,14 +283,14 @@ cd web
 npm run lint       # Passed
 npm run typecheck  # Passed
 npm run build      # Passed (vite production build; >500 kB Recharts chunk warning expected)
-npm test           # Passed cleanly standalone: 26 files, 106 tests
+npm test           # Passed: 31 files, 145 tests
 ```
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| HTTP `503 "Database schema is out of date..."` | PostgreSQL missing `0001`/`0002` tables or columns | Run `.venv/bin/alembic upgrade head` and restart `uvicorn` |
+| HTTP `503 "Database schema is out of date..."` | PostgreSQL missing `0001`/`0002`/`0003` tables or columns | Run `.venv/bin/alembic upgrade head` and restart `uvicorn` |
 | Agent 4 startup logs `RuntimeError` & returns `503` | Two processes opened `RESPONSE_QDRANT_PATH=data/qdrant` | Stop the other process using `data/qdrant`, pass `RESPONSE_QDRANT_PATH=:memory:` for CLI runs, or use Qdrant server via `RESPONSE_QDRANT_URL` |
 | `CollectionMismatchError` on startup/batch | `RESPONSE_EMBEDDING_DIMENSIONS` changed after creating Qdrant collection | Restore matching dimensions (`768` for `gemini-embedding-2`) or point `RESPONSE_QDRANT_COLLECTION` to a fresh collection |
 | Instant HTTP `429 RESOURCE_EXHAUSTED` from Gemini | Test key lacks `gemini-3.8-flash` quota or exceeded 15 RPM | Set `GEMINI_MODEL=gemini-3.5-flash-lite`, reduce concurrency to `1`, use `--limit 2`, or switch to `LLM_MODE=fake` |
@@ -351,7 +350,7 @@ npm test           # Passed cleanly standalone: 26 files, 106 tests
 - **Implementation documentation (`docs/implementation/`)**:
   - [Implementation Index](docs/implementation/README.md)
   - [Agent 3 Step Docs (Steps 1–6)](docs/implementation/agent3/STEP_01_SCHEMAS_CONFIG_INGESTION.md)
-  - [Agent 4 Step Docs (Steps 1–11 & Frontend F0–F5)](docs/implementation/agent4/STEP_01_SCHEMAS_CONFIG.md)
+  - [Agent 4 Step Docs (Steps 1–12 & Frontend F0–F5)](docs/implementation/agent4/STEP_01_SCHEMAS_CONFIG.md) · [Step 12 — Unified Upload](docs/implementation/agent4/STEP_12_AGENT4_EXCEL_UPLOAD.md)
   - [ProManage PDF Compliance Audit](docs/implementation/COMPLIANCE_AUDIT.md)
 - **Requirements coverage & demos**:
   - [Agent 3 Requirements Coverage](docs/review-intelligence-requirements-coverage.md)
@@ -366,5 +365,5 @@ npm test           # Passed cleanly standalone: 26 files, 106 tests
 - **Concept & step walkthroughs (`docs/explanations/`)**:
   - [01 — Big Picture](docs/explanations/01-big-picture.md) · [02 — Agent 3 Flow](docs/explanations/02-agent3-flow.md) · [03 — Agent 4 Flow](docs/explanations/03-agent4-flow.md) · [04 — Guardrails & Approval](docs/explanations/04-guardrails-approval.md) · [05 — DB, API & Folders](docs/explanations/05-data-api-folders.md)
   - Agent 3 internals: [08 — Evidence Validator](docs/explanations/08-evidence-validator.md) · [09 — Agent 3 Graph](docs/explanations/09-agent3-graph.md) · [10 — Batch & Aggregation](docs/explanations/10-batch-aggregation.md) · [11 — Excel I/O](docs/explanations/11-excel.md) · [12 — Database](docs/explanations/12-database.md) · [13 — FastAPI](docs/explanations/13-api.md) · [14 — Fake Mode](docs/explanations/14-fake-llm-mode.md)
-  - Agent 4 internals: [15 — Schemas & Config](docs/explanations/15-response-schemas-config.md) · [16 — Embedder & Qdrant](docs/explanations/16-response-embedder-qdrant.md) · [17 — Uniqueness](docs/explanations/17-response-uniqueness.md) · [18 — Guardrails](docs/explanations/18-response-guardrails.md) · [19 — Context](docs/explanations/19-response-context.md) · [20 — Generation](docs/explanations/20-response-generation.md) · [21 — Graph & Runner](docs/explanations/21-response-graph-runner.md) · [22 — Excel & CLI](docs/explanations/22-response-excel-cli.md) · [23 — Approval, DB & API](docs/explanations/23-response-approval-api.md)
+  - Agent 4 internals: [15 — Schemas & Config](docs/explanations/15-response-schemas-config.md) · [16 — Embedder & Qdrant](docs/explanations/16-response-embedder-qdrant.md) · [17 — Uniqueness](docs/explanations/17-response-uniqueness.md) · [18 — Guardrails](docs/explanations/18-response-guardrails.md) · [19 — Context](docs/explanations/19-response-context.md) · [20 — Generation](docs/explanations/20-response-generation.md) · [21 — Graph & Runner](docs/explanations/21-response-graph-runner.md) · [22 — Excel & CLI](docs/explanations/22-response-excel-cli.md) · [23 — Approval, DB & API](docs/explanations/23-response-approval-api.md) · [24 — Unified Upload & Idempotency](docs/explanations/24-unified-upload-and-idempotency.md)
   - Frontend: [F3 — App Shell](docs/explanations/frontend-03-app-shell.md) · [F4 — Upload & Polling](docs/explanations/frontend-04-upload-polling.md) · [F4.5 — Theme](docs/explanations/frontend-045-theme.md) · [F5 — Results Overview](docs/explanations/frontend-05-results-overview.md) · [F6 — Table & Evidence](docs/explanations/frontend-06-table-evidence.md) · [F7 — Brand Settings](docs/explanations/frontend-07-brand-settings.md) · [F8 — Approvals UI](docs/explanations/frontend-08-approvals-ui.md)

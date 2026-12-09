@@ -116,5 +116,5 @@ def test_sample_workbook_has_pdf_input_columns(tmp_path: Path) -> None:
     rows = _sheet_rows(target, "Reviews")
     assert len(HEADERS) == 9
     assert list(rows[0]) == HEADERS
-    assert len(rows) == 13
+    assert len(rows) == 10
     assert sum(1 for r in rows[1:] if r[1] is None) == 1

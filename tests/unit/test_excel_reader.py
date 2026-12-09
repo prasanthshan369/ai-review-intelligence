@@ -232,3 +232,151 @@ def test_broken_sheet_xml_raises_excel_format_error(tmp_path: Path) -> None:
     with pytest.raises(ExcelFormatError, match="Unable to read Excel file"):
         read_reviews_excel(broken_rows_xml)
 
+
+@pytest.mark.parametrize(
+    (
+        "review_col",
+        "rating_col",
+        "brand_col",
+        "business_col",
+        "cat_col",
+        "loc_col",
+        "rev_col",
+        "date_col",
+    ),
+    [
+        ("review", "rating", "brand", "business", "category", "locationid", "reviewer", "date"),
+        (
+            "Comment",
+            "Stars",
+            "Brand Name",
+            "Location Name",
+            "Category",
+            "GBP ID",
+            "Customer Name",
+            "Date",
+        ),
+        (
+            "Comments",
+            "Review Rating",
+            "Brand",
+            "Business Name",
+            "Business Category",
+            "Location ID",
+            "Reviewer",
+            "Review Date",
+        ),
+        (
+            "Review_Comment!",
+            "Review-Rating",
+            "Brand",
+            "Business",
+            "Category",
+            "GBP_ID",
+            "Customer-Name",
+            "Date",
+        ),
+    ],
+)
+def test_header_aliases_and_punctuation_stripping(
+    tmp_path: Path,
+    review_col: str,
+    rating_col: str,
+    brand_col: str,
+    business_col: str,
+    cat_col: str,
+    loc_col: str,
+    rev_col: str,
+    date_col: str,
+) -> None:
+    xlsx = _write_workbook(
+        tmp_path / "aliases.xlsx",
+        [
+            "Review ID",
+            review_col,
+            rating_col,
+            brand_col,
+            business_col,
+            cat_col,
+            loc_col,
+            rev_col,
+            date_col,
+            "Extra Ignored Column",
+        ],
+        [
+            [
+                "R1",
+                "Loved the service.",
+                5,
+                "BrandA",
+                "StoreA",
+                "Retail / Shopping",
+                "loc-1",
+                "Priya",
+                "2026-12-01",
+                "ignored-val",
+            ]
+        ],
+    )
+    result = read_reviews_excel(xlsx)
+    assert result.errors == []
+    assert len(result.reviews) == 1
+    rev = result.reviews[0]
+    assert rev.review_text == "Loved the service."
+    assert rev.star_rating == 5
+    assert rev.brand_name == "BrandA"
+    assert rev.business_name == "StoreA"
+    assert rev.business_category == "Retail / Shopping"
+    assert rev.gbp_location_id == "loc-1"
+    assert rev.reviewer_name == "Priya"
+    assert rev.review_date == date(2026, 12, 1)
+
+
+def test_brand_name_fallback_when_missing_or_blank(tmp_path: Path) -> None:
+    missing_col_xlsx = _write_workbook(
+        tmp_path / "no_brand.xlsx",
+        ["Review ID", "Business Name", "Business Category", "Review Text", "Star Rating"],
+        [["R1", "Spice Garden", "Restaurant / Hotel", "Nice food", 5]],
+    )
+    res1 = read_reviews_excel(missing_col_xlsx)
+    assert res1.errors == []
+    assert res1.reviews[0].brand_name == "Spice Garden"
+    assert any("Brand Name" in w for w in res1.warnings)
+
+    blank_val_xlsx = _write_workbook(
+        tmp_path / "blank_brand.xlsx",
+        [
+            "Review ID",
+            "Business Name",
+            "Brand Name",
+            "Business Category",
+            "Review Text",
+            "Star Rating",
+        ],
+        [
+            ["R1", "Spice Garden", "", "Restaurant / Hotel", "Nice food", 5],
+            ["R2", "Spice Garden", "CustomBrand", "Restaurant / Hotel", "Good tea", 4],
+        ],
+    )
+    res2 = read_reviews_excel(blank_val_xlsx)
+    assert res2.errors == []
+    assert res2.reviews[0].brand_name == "Spice Garden"
+    assert res2.reviews[1].brand_name == "CustomBrand"
+    assert any("1 row(s)" in w for w in res2.warnings)
+
+
+def test_missing_required_columns_lists_all(tmp_path: Path) -> None:
+    xlsx = _write_workbook(
+        tmp_path / "missing_cols.xlsx",
+        ["Review ID", "Business Name"],
+        [["R1", "Spice Garden"]],
+    )
+    with pytest.raises(ExcelFormatError) as exc_info:
+        read_reviews_excel(xlsx)
+    msg = str(exc_info.value)
+    assert "Business Category" in msg
+    assert "Review Text" in msg
+    assert "Star Rating" in msg
+    assert exc_info.value.missing_columns == ["Business Category", "Review Text", "Star Rating"]
+
+

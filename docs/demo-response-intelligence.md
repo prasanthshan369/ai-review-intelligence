@@ -66,8 +66,11 @@ GEMINI_MODEL=gemini-3.5-flash-lite GEMINI_MAX_RETRIES=0 RESPONSE_CONCURRENCY=1 R
 
 Open `http://localhost:5173`:
 
-1. **Upload & Analyse (`/`)**: Click **Download sample workbook** in the **How it works** card (or upload `data/samples/response_sample_input.xlsx`). Wait for polling (`2s`) to complete and click **View results**.
-2. **Trigger Agent 4 (`/results/:jobId`)**: Click **Generate replies** (primary CTA). The app calls `POST /response/jobs` reusing stored Agent 3 analyses (zero duplicate Agent 3 LLM calls) and navigates to `/responses?job=<job_id>`.
+1. **Upload & Analyse (`/`) — 4 Demo Scenarios**:
+   - **Scenario 1 (Agent 3 alone)**: Drop a raw `.xlsx` -> `"Raw Review Excel Detected"` -> keep **Automatically generate replies** **OFF** -> **Start Analysis** -> `/results/:jobId` -> **Download Excel**.
+   - **Scenario 2 (Agent 4 alone from Agent 3 export)**: Drop that downloaded Agent 3 v2 Excel on `/` -> `"Agent 3 Output Detected"` -> **Generate Replies** (calls `POST /response/uploads/{id}/start {mode: "replies"}`, zero Agent 3 LLM calls, skips `/results`) -> `/responses?job=<job_id>` -> human approval -> Mock publishing. (Alternatively, click **View Analysis** to inspect `/results/:jobId` first.)
+   - **Scenario 3 (Combined manual)**: Raw `.xlsx` -> toggle **OFF** -> **Start Analysis** -> `/results/:jobId` -> click **Generate replies** (`POST /response/jobs`) -> `/responses?job=<job_id>` -> approval -> Mock publishing.
+   - **Scenario 4 (Auto mode)**: Raw `.xlsx` -> toggle **Automatically generate replies after Agent 3 completes** **ON** -> **Start Analysis** -> watches `"Analysing reviews (Agent 3)"` (with **View analysis** link) then `"Generating replies (Agent 4)"` -> `/responses?job=<job_id>` -> human approval (never auto-published) -> Mock publishing.
 3. **Inspect Summary Tiles & Queue (`/responses`)**:
    - Point out the `GBP publishing: Mock` badge and the 5 clickable summary tiles (`Pending approval`, `Flagged`, `Approved`, `Published (Mock)`, `Failed`) plus `<total> responses · <N> rejected`.
    - Click **Flagged** (or keep **Pending** default) to filter the Approval Queue.

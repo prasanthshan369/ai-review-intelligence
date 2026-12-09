@@ -14,7 +14,6 @@ from api.auth import require_demo_auth
 from api.db.response_repository import ResponseNotFoundError
 from api.dependencies import get_db, get_response_runtime, get_settings
 from api.main import create_app
-from api.services.responses import NothingToRespondError
 from api.services.review_intelligence_jobs import JobNotCompletedError, JobNotFoundError
 from core.agents.response_generator import ApprovalTransitionError, VectorStoreError
 from core.config import Settings
@@ -90,7 +89,6 @@ def test_upstream_error_detail_has_type_only(monkeypatch: pytest.MonkeyPatch) ->
     [
         (JobNotFoundError("missing"), 404),
         (JobNotCompletedError("running"), 409),
-        (NothingToRespondError("all published"), 422),
     ],
 )
 def test_create_job_error_mapping(
@@ -115,6 +113,44 @@ def test_create_job_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
         "accepted": 2,
         "skipped_published": ["R201"],
     }
+
+
+def test_create_job_no_new_replies_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _enqueue(*_args: object) -> tuple[uuid.UUID | None, int, list[str]]:
+        return None, 0, ["R201", "R202"]
+
+    monkeypatch.setattr(f"{_MODULE}.enqueue_response_job", _enqueue)
+    response = _app().post("/response/jobs", json={"review_intelligence_job_id": RID})
+    assert response.status_code == 200
+    assert response.json() == {
+        "accepted": 0,
+        "skipped_published": ["R201", "R202"],
+        "message": "All reviews already have AI responses; no new replies were required.",
+    }
+
+
+def test_enqueue_response_job_handles_nothing_to_respond(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from fastapi import BackgroundTasks
+
+    from api.services.responses import NothingToRespondError, enqueue_response_job
+
+    def _raise_nothing(*_args: object) -> object:
+        raise NothingToRespondError("all skipped", skipped=["R1", "R2"])
+
+    monkeypatch.setattr("api.services.responses.start_response_job", _raise_nothing)
+    tasks = BackgroundTasks()
+    runtime = MagicMock()
+    job_id, accepted, skipped = asyncio.run(
+        enqueue_response_job(tasks, MagicMock(), runtime, uuid.UUID(RID))
+    )
+    assert job_id is None
+    assert accepted == 0
+    assert skipped == ["R1", "R2"]
+    assert tasks.tasks == []
 
 
 @pytest.mark.parametrize(
@@ -242,7 +278,7 @@ def test_gbp_import_starts_review_intelligence_job(monkeypatch: pytest.MonkeyPat
         "/response/gbp/import", json={"location_ids": ["locations/abc-cafe-velachery"]}
     )
     assert response.status_code == 202
-    assert response.json() == {"job_id": RID, "accepted": 3, "row_errors": []}
+    assert response.json() == {"job_id": RID, "accepted": 3, "row_errors": [], "summary": None}
     assert [r.review_id for r in captured["reviews"]] == ["GBP-V-001", "GBP-V-002", "GBP-V-003"]
     assert captured["source"] == "mock_gbp"
 

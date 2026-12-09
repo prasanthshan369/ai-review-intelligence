@@ -79,6 +79,9 @@ Date: 2026-12-07 (updated 2026-12-08).
 | `AI Analysis` | Implemented | `ReviewSummaryRow.ai_analysis` (`analysis.ai_analysis`, or `"Analysis failed: <error>"` on failed rows) | Same as above |
 | `Processing Date` | Implemented | `ReviewSummaryRow.processing_date` (`_format_processing_date` in UTC `"%Y-%m-%d %H:%M:%S UTC"`) | Same as above |
 
+> [!NOTE]
+> **v2 Export Extras (Beyond PDF)**: `core/excel/writer.py` appends `SHEET1_EXTRA_COLUMNS` (`Brand Name`, `Review Text`, `Star Rating`, `GBP Location ID`, `Reviewer Name`, `Review Date`, `Business Description`) after the 13 PDF columns on Sheet 1 and sets custom document properties (`ari_format = "review_intelligence_export"`, `ari_format_version = "2"`) so Agent 3 exports can feed Agent 4 directly without re-running Agent 3. All 13 PDF Sheet 1 columns and all 11 Sheet 2 columns remain identical in name and order.
+
 ### Sheet 2: `Attribute-Level Sentiment` (`core/schemas/excel_rows.py:AttributeSentimentRow`, `core/excel/writer.py:write_agent3_excel`)
 
 | PDF Sheet 2 column | Status | Implementing field / mapping | Proving test(s) |

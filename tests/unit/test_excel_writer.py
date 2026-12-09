@@ -7,6 +7,7 @@ import openpyxl  # type: ignore[import-untyped]
 from core.excel import write_agent3_excel
 from core.schemas import (
     SHEET1_COLUMNS,
+    SHEET1_EXTRA_COLUMNS,
     SHEET1_NAME,
     SHEET2_COLUMNS,
     SHEET2_NAME,
@@ -188,9 +189,15 @@ def test_write_agent3_excel_structure_failed_rows_importance_escaping_and_unicod
 
         ws1 = wb[SHEET1_NAME]
         assert ws1.freeze_panes == "A2"
-        assert [cell.value for cell in ws1[1]] == SHEET1_COLUMNS
+        headers = [cell.value for cell in ws1[1]]
+        assert headers[:13] == SHEET1_COLUMNS
+        assert headers == [*SHEET1_COLUMNS, *SHEET1_EXTRA_COLUMNS]
         assert all(cell.font.bold for cell in ws1[1])
         assert ws1.max_row == 4  # header + 3 results
+
+        props = {p.name: p.value for p in wb.custom_doc_props.props}
+        assert props.get("ari_format") == "review_intelligence_export"
+        assert props.get("ari_format_version") == "2"
 
         row_r1 = [cell.value for cell in ws1[2]]
         assert row_r1[0] == "R1"
@@ -307,10 +314,13 @@ def test_write_agent3_excel_to_bytes_io() -> None:
     try:
         assert wb.sheetnames == [SHEET1_NAME, SHEET2_NAME]
         ws1 = wb[SHEET1_NAME]
-        assert [cell.value for cell in ws1[1]] == SHEET1_COLUMNS
+        assert [cell.value for cell in ws1[1]] == [*SHEET1_COLUMNS, *SHEET1_EXTRA_COLUMNS]
         assert ws1.max_row == 2
         assert ws1.cell(row=2, column=1).value == "R_MEM"
         assert ws1.cell(row=2, column=4).value == "Mixed"
+        assert ws1.cell(row=2, column=14).value == "Spice Garden"
+        assert ws1.cell(row=2, column=15).value == review.review_text
+        assert ws1.cell(row=2, column=16).value == review.star_rating
 
         ws2 = wb[SHEET2_NAME]
         assert [cell.value for cell in ws2[1]] == SHEET2_COLUMNS

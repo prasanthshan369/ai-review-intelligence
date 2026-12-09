@@ -2,7 +2,7 @@ import os
 import re
 import uuid
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any, TypeVar
@@ -31,6 +31,7 @@ from api.db import (
     get_session,
     mark_job_running,
 )
+from api.db.job_repository import finish_job_with_counts
 from api.dependencies import get_graph, get_settings
 from api.main import create_app
 from core.agents.review_intelligence import build_review_intelligence_graph
@@ -38,6 +39,7 @@ from core.config import Settings
 from core.llm import LLMServerError
 from core.schemas import (
     SHEET1_COLUMNS,
+    SHEET1_EXTRA_COLUMNS,
     SHEET1_NAME,
     SHEET2_COLUMNS,
     SHEET2_NAME,
@@ -254,7 +256,9 @@ def test_excel_upload_end_to_end_results_and_excel_download(clean_api_db: str) -
             assert wb.sheetnames == [SHEET1_NAME, SHEET2_NAME]
             ws1 = wb[SHEET1_NAME]
             ws2 = wb[SHEET2_NAME]
-            assert [cell.value for cell in ws1[1]] == SHEET1_COLUMNS
+            headers = [cell.value for cell in ws1[1]]
+            assert headers[:13] == SHEET1_COLUMNS
+            assert headers == [*SHEET1_COLUMNS, *SHEET1_EXTRA_COLUMNS]
             assert [cell.value for cell in ws2[1]] == SHEET2_COLUMNS
             assert ws1.max_row == 11  # header + 10 sample reviews
             assert ws2.max_row == 11  # 1 attribute per review
@@ -346,6 +350,36 @@ def test_unknown_job_404_and_incomplete_job_409(clean_api_db: str) -> None:
             results_path = f"/review-intelligence/jobs/{incomplete_id}/results"
             assert client.get(results_path).status_code == 409
             assert client.get(f"/review-intelligence/jobs/{incomplete_id}/excel").status_code == 409
+
+
+def _finish(session: Any, job_id: uuid.UUID, *, total: int, day: int) -> None:
+    finished_at = datetime(2026, 1, day, tzinfo=UTC)
+    finish_job_with_counts(
+        session, job_id, total=total, succeeded=total, failed=0, finished_at=finished_at
+    )
+
+
+def test_latest_job_returns_newest_completed_agent3_job_or_404(clean_api_db: str) -> None:
+    with _build_client(clean_api_db) as client:
+        assert client.get("/review-intelligence/jobs/latest").status_code == 404
+
+    with get_session(clean_api_db) as session:
+        older = create_job(session, job_type="agent3", input_filename="older.xlsx", total=1)
+        _finish(session, older.id, total=1, day=1)
+        newer = create_job(session, job_type="agent3", input_filename="newer.xlsx", total=2)
+        _finish(session, newer.id, total=2, day=2)
+        newer_id = newer.id
+        create_job(session, job_type="agent3", input_filename="pending.xlsx", total=1)
+        reply_job = create_job(session, job_type="response", input_filename="r.xlsx", total=1)
+        _finish(session, reply_job.id, total=1, day=3)
+
+    with _build_client(clean_api_db) as client:
+        response = client.get("/review-intelligence/jobs/latest")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["job_id"] == str(newer_id)
+    assert body["status"] == "completed"
 
 
 def test_brand_attributes_create_list_duplicate_409_and_invalid_parent_422(

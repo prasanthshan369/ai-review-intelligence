@@ -23,6 +23,10 @@ data/output/*
 *.log
 *.tmp
 *.bak
+*.db
+*.sqlite
+*.sqlite3
+*.dump
 .DS_Store
 node_modules/
 web/node_modules/
@@ -33,4 +37,7 @@ web/openapi.json
 
 # Agent 4 local Qdrant file-mode storage (RESPONSE_QDRANT_PATH)
 data/qdrant/
+data/uploads/*
+!data/uploads/.gitkeep
 /docs/reference
+/docs/prep

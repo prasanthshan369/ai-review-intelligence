@@ -450,6 +450,11 @@ def test_create_job_route_delegates_to_enqueue_agent3_job_once(
         ],
     )
     assert resp.status_code == 202
-    assert resp.json() == {"job_id": str(expected_id), "accepted": 1, "row_errors": []}
+    assert resp.json() == {
+        "job_id": str(expected_id),
+        "accepted": 1,
+        "row_errors": [],
+        "summary": None,
+    }
     assert calls == [(1, "api_json", "R1")]
 
