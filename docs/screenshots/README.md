@@ -14,4 +14,4 @@ Save each screenshot as a PNG in this folder with exactly these names. The root 
 | `08-upload-live-progress.png` | Upload page while processing: live progress for review analysis, then reply generation |
 | `09-approval-queue.png` | AI Responses approval queue: status counts, sentiment, guardrail and uniqueness columns (from a local run) |
 
-Screenshots taken in fake mode (`LLM_MODE=fake`) or with "Try with sample data" show simulated AI output; say so in the caption if you use them.
+Screenshots taken in fake mode (`LLM_MODE=fake`) or from **Run Sample Analysis** show simulated AI output; say so in the caption if you use them.

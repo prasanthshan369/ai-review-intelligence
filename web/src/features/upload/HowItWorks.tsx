@@ -192,7 +192,7 @@ export function HowItWorks({
               ) : (
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
               )}
-              {isTryingSample ? 'Preparing demo...' : 'Try with sample data'}
+              {isTryingSample ? 'Preparing demo...' : 'Run Sample Analysis'}
             </button>
             <p className="text-center text-[11px] opacity-75">
               9 sample reviews across 5 categories · Runs on simulated AI

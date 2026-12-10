@@ -1,7 +1,7 @@
 # Tech stack: Agent 3 + Agent 4
 
 Date: 2026-12-07 (initial selection). Updated with actual implementation notes.
-Reference: JD tech list + assessment PDF (`docs/reference/assessment.pdf`) + ProManage mapping ([01-promanage-research-mapping.md](01-promanage-research-mapping.md)). For actual implemented layout and modules, see [03-architecture.md](03-architecture.md) and [docs/implementation/README.md](implementation/README.md).
+Reference: JD tech list + "Automation Agent Requirements – GBP" assessment specification + ProManage mapping ([01-promanage-research-mapping.md](01-promanage-research-mapping.md)). For actual implemented layout and modules, see [03-architecture.md](03-architecture.md) and [submission/PROJECT_TECHNICAL_DOCUMENTATION.md](submission/PROJECT_TECHNICAL_DOCUMENTATION.md).
 
 ## Selected
 

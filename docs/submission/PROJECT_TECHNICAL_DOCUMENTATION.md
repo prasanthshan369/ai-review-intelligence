@@ -59,7 +59,7 @@ An uploaded Agent 3 export is imported into the database as a completed Agent 3 
 
 ### 2.3 Sample data
 
-"Try with sample data" runs the same pipeline (upload, job, database, approval, mock publish) with the **fake LLM and fake embeddings**. It never calls Gemini. **Mock (by design).**
+"Run Sample Analysis" runs the same pipeline (upload, job, database, approval, mock publish) with the **fake LLM and fake embeddings**. It never calls Gemini. **Mock (by design).**
 
 ---
 

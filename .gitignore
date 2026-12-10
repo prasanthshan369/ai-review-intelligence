@@ -1,44 +1,66 @@
+# Python & Virtual Environments
 .venv/
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-*credentials*.json
-service-account*.json
-.secrets/
+venv/
 __pycache__/
 *.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Test & Lint Caches
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
 coverage/
-*.egg-info/
-dist/
-build/
-data/output/*
-!data/output/.gitkeep
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+web/.env
+web/.env.*
+!web/.env.example
+*.pem
+*.key
+*credentials*.json
+service-account*.json
+.secrets/
+
+# Local Databases, Logs & Temp Files
 *.log
 *.tmp
 *.bak
+*.swp
+*.swo
+*~
 *.db
 *.sqlite
 *.sqlite3
 *.dump
 .DS_Store
+Thumbs.db
+
+# Frontend
 node_modules/
 web/node_modules/
 web/dist/
+web/dist-ssr/
 web/coverage/
-web/.env
 web/openapi.json
 
-# Agent 4 local Qdrant file-mode storage (RESPONSE_QDRANT_PATH)
+# Generated Local Data & Storage
 data/qdrant/
+data/output/*
+!data/output/.gitkeep
 data/uploads/*
 !data/uploads/.gitkeep
-/docs/reference
-/docs/prep
+
+# Personal Learning, Interview Prep & Internal Planning (Keep Local Only)
+/docs/explanations/
+/docs/implementation/
+/docs/prep/
+/docs/reference/
 PROJECT_LEARNING_NOTES.md
+docs/screenshots/_originals/

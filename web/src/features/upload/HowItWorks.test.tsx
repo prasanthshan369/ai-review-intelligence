@@ -5,7 +5,7 @@ import { HowItWorks } from '@/features/upload/HowItWorks'
 import { renderWithProviders } from '@/test/renderWithProviders'
 
 describe('HowItWorks', () => {
-  it('explains the three steps, the columns and triggers Try with sample data', async () => {
+  it('explains the three steps, the columns and runs the sample analysis', async () => {
     const onTrySample = vi.fn()
 
     renderWithProviders(<HowItWorks onTrySample={onTrySample} />)
@@ -19,7 +19,7 @@ describe('HowItWorks', () => {
     expect(screen.getByText(/Review ID, Business Name, Brand Name/)).toBeInTheDocument()
 
     await userEvent.setup().click(
-      screen.getByRole('button', { name: /Try with sample data/ }),
+      screen.getByRole('button', { name: 'Run Sample Analysis' }),
     )
     expect(onTrySample).toHaveBeenCalledTimes(1)
   })

@@ -30,7 +30,7 @@ npm run build     # Production bundle (dist/)
 ## Architecture Conventions
 
 - **API & Types**: All API calls go through `src/shared/api/` (`client.ts`, `errors.ts`, `reviewIntelligence.ts`, `responses.ts`, `brands.ts`, `health.ts`) typed from `schema.d.ts` (never hand-written).
-- **Theme Tokens**: Semantic CSS variables in `src/index.css` drive light/dark/system mode and Recharts colors (`useChartColors.ts`); raw palette classes (`bg-white`, `text-gray-*`, etc.) are prohibited.
+- **Theme Tokens**: Semantic CSS variables in `src/index.css` drive light/dark mode and Recharts colors (`useChartColors.ts`); the saved choice is restored from localStorage and first visits default to dark; raw palette classes (`bg-white`, `text-gray-*`, etc.) are prohibited.
 - **State**: TanStack Query owns server data and 2-second job polling; URL query/params (`?job=`, `:jobId`) persist context across refreshes.
 
-See [docs/explanations/frontend-03-app-shell.md](../docs/explanations/frontend-03-app-shell.md) through [frontend-08-approvals-ui.md](../docs/explanations/frontend-08-approvals-ui.md) and [docs/frontend-demo-checklist.md](../docs/frontend-demo-checklist.md) for detailed walkthroughs.
+See [docs/frontend-demo-checklist.md](../docs/frontend-demo-checklist.md) and [docs/submission/PROJECT_TECHNICAL_DOCUMENTATION.md](../docs/submission/PROJECT_TECHNICAL_DOCUMENTATION.md) for frontend verification steps and technical details.

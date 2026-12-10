@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { Moon, Sun, type LucideIcon } from 'lucide-react'
 import { useTheme, type ThemeMode } from '@/app/theme/useTheme'
 
 const THEME_OPTIONS: ReadonlyArray<{
@@ -8,7 +8,6 @@ const THEME_OPTIONS: ReadonlyArray<{
 }> = [
   { value: 'light', label: 'Light theme', Icon: Sun },
   { value: 'dark', label: 'Dark theme', Icon: Moon },
-  { value: 'system', label: 'System theme', Icon: Monitor },
 ]
 
 export function ThemeToggle() {

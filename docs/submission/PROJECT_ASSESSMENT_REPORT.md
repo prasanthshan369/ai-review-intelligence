@@ -31,7 +31,7 @@ Both agents are built end to end: one upload page, background jobs, PostgreSQL s
 | Auto-approve clean positive replies | Implemented, **off by default** |
 | Publishing to Google Business Profile | **Mock** (`MockGBPPublisher`, no network call) |
 | Importing reviews from Google Business Profile | **Mock** (local JSON fixture) |
-| "Try with sample data" | **Mock** AI by design (fake LLM and embeddings) |
+| "Run Sample Analysis" | **Mock** AI by design (fake LLM and embeddings) |
 | Navigation: Upload, AI Review, AI Responses, Brand Profile | Implemented |
 | Access control | Shared demo passcode + JWT only; no user accounts or roles |
 | Qdrant server mode | Not live-tested (local file mode is the default) |

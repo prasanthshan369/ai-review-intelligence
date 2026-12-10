@@ -399,11 +399,8 @@ describe('Unified upload flow via UploadPage', () => {
     expect(screen.getByText('Business Category')).toBeInTheDocument()
     expect(screen.getByText('Star Rating')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Download sample template/i }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /Download sample workbook/i }),
-    ).toBeInTheDocument()
+      screen.getAllByRole('button', { name: 'Download Sample Workbook' }),
+    ).toHaveLength(2)
   })
 
   it('shows previous analysis banner with filename, date, one-click navigation, and dismiss without creating a duplicate job', async () => {
@@ -494,7 +491,7 @@ describe('Unified upload flow via UploadPage', () => {
     expect(screen.getByText(/Drop an Excel \(\.xlsx\) file here, or click to browse/i)).toBeInTheDocument()
   })
 
-  it('"Try with sample data" shows a single loading state, waits for completion, and avoids duplicate loaders or repeated clicks', async () => {
+  it('"Run Sample Analysis" shows a single loading state, waits for completion, and avoids duplicate loaders or repeated clicks', async () => {
     let resolveUpload!: (value: Awaited<ReturnType<typeof responsesApi.uploadResponseWorkbook>>) => void
     vi.mocked(responsesApi.downloadResponseTemplate).mockResolvedValue({
       blob: new Blob(['xlsx-bytes']),
@@ -544,7 +541,7 @@ describe('Unified upload flow via UploadPage', () => {
       { initialEntries: ['/'] },
     )
 
-    await user.click(screen.getByRole('button', { name: /Try with sample data/ }))
+    await user.click(screen.getByRole('button', { name: 'Run Sample Analysis' }))
 
     // Single loading state on the button; disabled against repeated clicks; no left-card progress flicker.
     const loadingBtn = await screen.findByRole('button', { name: /Preparing demo/ })
@@ -582,7 +579,7 @@ describe('Unified upload flow via UploadPage', () => {
       new Error('Sample data could not be loaded (HTTP 404)'),
     )
     renderWithProviders(<UploadPage />)
-    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Run Sample Analysis' }))
     expect(await screen.findByText('Sample data could not be loaded (HTTP 404)')).toBeInTheDocument()
     expect(responsesApi.uploadResponseWorkbook).not.toHaveBeenCalled()
   })
@@ -620,10 +617,10 @@ describe('Unified upload flow via UploadPage', () => {
     })
 
     renderWithProviders(<UploadPage />)
-    await userEvent.setup().click(screen.getByRole('button', { name: /Try with sample data/ }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Run Sample Analysis' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Demo worker failed')
-    expect(screen.getByRole('button', { name: /Try with sample data/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Run Sample Analysis' })).toBeEnabled()
   })
 
   it('Auto-reply ON: displays real Agent 3 and Agent 4 progress counts, hides View analysis during analysis, and updates bar width from 0%', async () => {

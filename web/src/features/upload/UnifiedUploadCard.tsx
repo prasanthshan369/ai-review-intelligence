@@ -328,7 +328,7 @@ export function UnifiedUploadCard({
           ) : (
             <Download className="h-4 w-4" aria-hidden="true" />
           )}
-          Download sample workbook
+          Download Sample Workbook
         </Button>
       </div>
 
@@ -501,7 +501,7 @@ export function UnifiedUploadCard({
                 onClick={() => templateMutation.mutate()}
                 className="mt-2 font-medium text-brand underline-offset-2 hover:underline"
               >
-                Download sample template
+                Download Sample Workbook
               </button>
             </div>
           ) : null}

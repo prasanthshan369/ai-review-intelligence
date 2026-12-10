@@ -7,16 +7,13 @@
     <meta name="color-scheme" content="light dark" />
     <title>AI Review Intelligence</title>
     <script>
+      var useDark = true;
       try {
-        var savedTheme = localStorage.getItem('theme');
-        var useDark =
-          savedTheme === 'dark' ||
-          (savedTheme !== 'light' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', useDark);
+        useDark = localStorage.getItem('theme') !== 'light';
       } catch (_err) {
         // Ignore storage errors in restricted browser contexts.
       }
+      document.documentElement.classList.toggle('dark', useDark);
     </script>
   </head>
   <body>

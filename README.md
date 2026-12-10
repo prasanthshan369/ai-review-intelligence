@@ -124,7 +124,7 @@ ai-review-intelligence/
 ├── tests/
 │   ├── unit/                     # Offline unit tests using fakes/in-memory Qdrant (default pytest run)
 │   └── integration/              # PostgreSQL/API tests (@pytest.mark.db) & live Gemini tests (@pytest.mark.live)
-└── docs/                         # ProManage mapping, tech stack, architecture, coverage, demos, explanations/, implementation/
+└── docs/                         # ProManage mapping, tech stack, architecture, submission reports, coverage, demos, screenshots/
 ```
 
 ---
@@ -148,7 +148,7 @@ ai-review-intelligence/
   - **Agent 3 -> 4 CLI (quota-safe)**: `GEMINI_MODEL=gemini-3.5-flash-lite GEMINI_MAX_RETRIES=0 RESPONSE_CONCURRENCY=1 REVIEW_INTELLIGENCE_CONCURRENCY=1 RESPONSE_QDRANT_PATH=:memory: .venv/bin/python scripts/run_response_excel.py data/samples/response_sample_input.xlsx data/output/response_live.xlsx --brand-config data/samples/brand_voices.json --limit 2`
   - **FastAPI + UI**: Start `uvicorn api.main:app --reload` with `LLM_MODE=gemini` and run analyses + approvals via the React UI.
   - **Live pytest suite**: `.venv/bin/pytest -m live -q` (`13` tests; requires real `GEMINI_API_KEY`).
-- **Honest verification note**: In this documentation audit pass, all offline backend checks (`pytest -q`: `798 passed, 44 deselected`), DB integration tests (`pytest -m db`: `31 passed`) and frontend checks (`npm test`: `32` files / `168 passed`) ran against fakes/mocks on 2026-12-09. Live Gemini tests (`@pytest.mark.live`, `13` collected) were not re-executed here; default `gemini-3.8-flash` remains `Not live-tested`. See [COMPLIANCE_AUDIT.md](docs/implementation/COMPLIANCE_AUDIT.md) for the recorded 2026-12-08 `gemini-3.5-flash-lite` 7-review run.
+- **Honest verification note**: In this documentation audit pass, all offline backend checks (`pytest -q`: `798 passed, 44 deselected`), DB integration tests (`pytest -m db`: `31 passed`) and frontend checks (`npm test`: `32` files / `168 passed`) ran against fakes/mocks on 2026-12-09. Live Gemini tests (`@pytest.mark.live`, `13` collected) were not re-executed here; default `gemini-3.8-flash` remains `Not live-tested`. See [PROJECT_ASSESSMENT_REPORT.md](docs/submission/PROJECT_ASSESSMENT_REPORT.md) for the recorded 2026-12-08 `gemini-3.5-flash-lite` 7-review run.
 
 ---
 
@@ -391,23 +391,19 @@ npm test           # Passed: 32 files, 168 tests
 Start with the **[documentation index](docs/README.md)**: it says which document to read for each question.
 
 - **Development standards & Frontend guide**: [AGENTS.md](AGENTS.md) · [web/README.md](web/README.md)
-- **Implementation documentation (`docs/implementation/`)**:
-  - [Implementation Index](docs/implementation/README.md)
-  - [Agent 3 Step Docs (Steps 1–6)](docs/implementation/agent3/STEP_01_SCHEMAS_CONFIG_INGESTION.md)
-  - [Agent 4 Step Docs (Steps 1–12 & Frontend F0–F5)](docs/implementation/agent4/STEP_01_SCHEMAS_CONFIG.md) · [Step 12 — Unified Upload](docs/implementation/agent4/STEP_12_AGENT4_EXCEL_UPLOAD.md)
-  - [ProManage PDF Compliance Audit](docs/implementation/COMPLIANCE_AUDIT.md)
-- **Requirements coverage & demos**:
+- **Submission reports & coverage**:
+  - [Project Assessment Report](docs/submission/PROJECT_ASSESSMENT_REPORT.md)
+  - [Project Technical Documentation](docs/submission/PROJECT_TECHNICAL_DOCUMENTATION.md)
+  - [Requirement Coverage Matrix](docs/submission/REQUIREMENT_COVERAGE.md)
   - [Agent 3 Requirements Coverage](docs/review-intelligence-requirements-coverage.md)
   - [Agent 4 Requirements Coverage](docs/response-requirements-coverage.md)
+- **Demos & verification**:
   - [5-Minute Agent 3 Demo Script](docs/demo-review-intelligence.md)
   - [5-Minute Agent 4 End-to-End Demo Script](docs/demo-response-intelligence.md)
   - [Frontend Manual Demo Checklist](docs/frontend-demo-checklist.md)
-- **Research, stack & architecture**:
+  - [Screenshots](docs/screenshots/README.md)
+- **Research, stack, architecture & deployment**:
   - [ProManage Research & Requirement Mapping](docs/01-promanage-research-mapping.md)
   - [Tech Stack Decisions](docs/02-tech-stack.md)
   - [Architecture & Actual Implementation Notes](docs/03-architecture.md)
-- **Concept & step walkthroughs (`docs/explanations/`)**:
-  - [01 — Big Picture](docs/explanations/01-big-picture.md) · [02 — Agent 3 Flow](docs/explanations/02-agent3-flow.md) · [03 — Agent 4 Flow](docs/explanations/03-agent4-flow.md) · [04 — Guardrails & Approval](docs/explanations/04-guardrails-approval.md) · [05 — DB, API & Folders](docs/explanations/05-data-api-folders.md)
-  - Agent 3 internals: [08 — Evidence Validator](docs/explanations/08-evidence-validator.md) · [09 — Agent 3 Graph](docs/explanations/09-agent3-graph.md) · [10 — Batch & Aggregation](docs/explanations/10-batch-aggregation.md) · [11 — Excel I/O](docs/explanations/11-excel.md) · [12 — Database](docs/explanations/12-database.md) · [13 — FastAPI](docs/explanations/13-api.md) · [14 — Fake Mode](docs/explanations/14-fake-llm-mode.md)
-  - Agent 4 internals: [15 — Schemas & Config](docs/explanations/15-response-schemas-config.md) · [16 — Embedder & Qdrant](docs/explanations/16-response-embedder-qdrant.md) · [17 — Uniqueness](docs/explanations/17-response-uniqueness.md) · [18 — Guardrails](docs/explanations/18-response-guardrails.md) · [19 — Context](docs/explanations/19-response-context.md) · [20 — Generation](docs/explanations/20-response-generation.md) · [21 — Graph & Runner](docs/explanations/21-response-graph-runner.md) · [22 — Excel & CLI](docs/explanations/22-response-excel-cli.md) · [23 — Approval, DB & API](docs/explanations/23-response-approval-api.md) · [24 — Unified Upload & Idempotency](docs/explanations/24-unified-upload-and-idempotency.md)
-  - Frontend: [F3 — App Shell](docs/explanations/frontend-03-app-shell.md) · [F4 — Upload & Polling](docs/explanations/frontend-04-upload-polling.md) · [F4.5 — Theme](docs/explanations/frontend-045-theme.md) · [F5 — Results Overview](docs/explanations/frontend-05-results-overview.md) · [F6 — Table & Evidence](docs/explanations/frontend-06-table-evidence.md) · [F7 — Brand Settings](docs/explanations/frontend-07-brand-settings.md) · [F8 — Approvals UI](docs/explanations/frontend-08-approvals-ui.md)
+  - [Deployment Guide](docs/deployment.md)
