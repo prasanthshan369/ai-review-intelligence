@@ -1,7 +1,7 @@
 # AGENTS.md — Engineering Standards
 
 ## Source of Truth
-- Follow the ProManage assessment  and `docs/01-promanage-research-mapping.md`, `docs/02-tech-stack.md`, `docs/03-architecture.md`. Do not invent requirements.
+- Follow the ProManage assessment PDF and `docs/01-promanage-research-mapping.md`, `docs/02-tech-stack.md`, `docs/03-architecture.md`. Do not invent requirements.
 
 ## Code Quality
 - Python 3.11+, Pydantic v2, full type hints, `mypy --strict` clean, `ruff check .` clean.
@@ -48,9 +48,9 @@
 10. **Interview explanation**: 3–4 line summary ready for technical discussion.
 
 ## Naming
-Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment  numbering only.
+Use these names consistently. "Agent 3" / "Agent 4" refer to the assessment PDF numbering only.
 
-| |  Agent 3 |  Agent 4 |
+| | PDF Agent 3 | PDF Agent 4 |
 | --- | --- | --- |
 | Display name | Review Sentiment & Attribute Intelligence Agent | Review Response Intelligence Agent |
 | Technical name | `review_intelligence` | `response` |
